@@ -19,6 +19,13 @@ android {
     }
 
     signingConfigs {
+        // Fixed (non-secret) key for test builds, so each new test APK installs over the previous one.
+        debug {
+            storeFile file('workflowai-test.keystore')
+            storePassword 'workflowai'
+            keyAlias 'workflowai-test'
+            keyPassword 'workflowai'
+        }
         release {
             if (sec('WF_KEYSTORE_FILE')) {
                 storeFile file(sec('WF_KEYSTORE_FILE'))
