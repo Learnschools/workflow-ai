@@ -284,6 +284,25 @@ public class MainActivity extends Activity {
         public void openUrl(String url) { if (url != null && url.startsWith("https://")) openExternal(url); }
 
         @JavascriptInterface
+        public boolean notifAccessEnabled() { return NotifListener.isEnabled(MainActivity.this); }
+
+        @JavascriptInterface
+        public void openNotifAccessSettings() {
+            try { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); } catch (Exception e) { openAppInfo(); }
+        }
+
+        @JavascriptInterface
+        public void openAppInfo() {
+            try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); } catch (Exception ignored) { }
+        }
+
+        @JavascriptInterface
+        public String takeCapturedNotifications() { return NotifListener.take(MainActivity.this); }
+
+        @JavascriptInterface
+        public void configureNotifReading(boolean email, boolean chat, boolean alerts) { NotifListener.configure(MainActivity.this, email, chat, alerts); }
+
+        @JavascriptInterface
         public void setMailAccounts(String json) { MailCheckJob.configure(MainActivity.this, json); }
 
         @JavascriptInterface

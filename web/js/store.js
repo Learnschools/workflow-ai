@@ -32,7 +32,7 @@ export function defaultState() {
       briefingEnabled: true, briefingTime: '07:30', dateFormat: 'DMY',
       aiProvider: 'rules', openaiKey: '', openaiModel: 'gpt-4o-mini', openaiBase: 'https://api.openai.com/v1',
       googleClientId: '', googleWebClientId: '', microsoftClientId: '', microsoftTenant: 'common',
-      syncDays: 14, autoSyncMinutes: 15, vipSenders: [], theme: 'auto',
+      syncDays: 14, autoSyncMinutes: 15, notifEmail: true, notifChat: false, notifAlerts: true, vipSenders: [], theme: 'auto',
     },
   };
 }
@@ -66,7 +66,7 @@ export class Store {
   }
   ctx() {
     const s = this.state;
-    return { userEmails: [...s.user.emails, ...s.accounts.map(a => a.address)].filter(Boolean).map(x => x.toLowerCase()), userName: s.user.name, projects: s.projects, dateFormat: s.settings.dateFormat, vipSenders: s.settings.vipSenders };
+    return { userEmails: [...s.user.emails, ...s.accounts.filter(a => a.provider !== 'notification').map(a => a.address)].filter(Boolean).map(x => x.toLowerCase()), userName: s.user.name, projects: s.projects, dateFormat: s.settings.dateFormat, vipSenders: s.settings.vipSenders };
   }
 
   /**

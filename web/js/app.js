@@ -126,12 +126,14 @@ function viewOnboarding() {
     <p class="muted">WorkFlow AI reads your work email (read-only), finds instructions and deadlines, and proposes activities for you to approve. Nothing is added to your plan, and no email is ever sent, without your approval.</p>
     <form data-form="onboard">
       <label class="f">Your name<input name="name" required autocomplete="name" placeholder="e.g. Sam Moyo"></label>
-      ${imapFields({})}
       <label class="toggle"><span>Also load sample emails to explore</span><input type="checkbox" name="demo"></label>
-      <div class="row end" style="margin-top:12px"><button class="btn primary" type="submit" style="flex:1">${P.imapSupported ? 'Sign in to my email' : 'Get started'}</button></div>
-      <div class="row" style="margin-top:10px"><button class="btn" type="button" data-action="start-local" style="flex:1">Start without email sign-in</button></div>
+      ${P.notifReadingSupported ? `<div class="row" style="margin-top:12px"><button class="btn primary" type="button" data-action="start-notif" style="flex:1">Start: read my email notifications</button></div>
+      <p class="small muted">No login. WorkFlow AI reads the notifications from Yahoo Mail, Gmail, Outlook or your work email app and finds the tasks in them.</p>
+      <details class="small" style="margin-top:6px"><summary class="muted">Other ways to start (optional)</summary><div style="margin-top:10px">${imapFields({})}
+      <div class="row" style="margin-top:8px"><button class="btn" type="submit" style="flex:1">Sign in to an email account</button><button class="btn" type="button" data-action="start-local" style="flex:1">Start with nothing connected</button></div></div></details>`
+      : `${imapFields({})}<div class="row end" style="margin-top:12px"><button class="btn primary" type="submit" style="flex:1">${P.imapSupported ? 'Sign in to my email' : 'Get started'}</button></div>
+      <div class="row" style="margin-top:10px"><button class="btn" type="button" data-action="start-local" style="flex:1">Start without email sign-in</button></div>`}
     </form>
-    <p class="small muted">Without sign-in you can still use everything: add tasks yourself, and send any email into WorkFlow AI with the <b>Share</b> button in Yahoo Mail (or any app), or by pasting it.</p>
   </div></div>`;
 }
 
@@ -149,7 +151,9 @@ function viewToday() {
   const done = s.activities.filter(a => a.status === 'done').length;
   const trend = [...Array(7)].map((_, i) => { const d = addDays(weekStart, i - 0); return { label: d.toLocaleDateString(undefined, { weekday: 'narrow' }), n: s.activities.filter(a => a.completedAt && startOfDay(a.completedAt).getTime() === d.getTime()).length }; });
   const max = Math.max(1, ...trend.map(t => t.n));
-  const banner = !s.accounts.some(a => a.provider !== 'demo') ? `<div class="card"><b>Add work from an email</b><p class="small muted" style="margin:4px 0 10px">Share an email from Yahoo Mail (⋯ › Share › WorkFlow AI), or paste it here. You can also sign in to your email in Settings.</p><div class="row"><button class="btn primary small" data-action="paste-email">Paste an email</button><button class="btn small" data-action="new-activity">Add a task</button></div></div>` : '';
+  const banner = P.notifReadingSupported && !P.notifAccess() ? `<div class="card"><b>Turn on notification reading</b><p class="small muted" style="margin:4px 0 10px">WorkFlow AI finds tasks in the notifications from your email apps. No login needed.</p><button class="btn primary small" data-action="notif-guide">Turn on</button></div>`
+    : P.notifReadingSupported && !s.emails.some(e => e.provider === 'notification') ? `<div class="banner"><span>✅ Reading your email notifications. New emails will appear here as they arrive.</span></div>`
+    : !s.accounts.some(a => a.provider !== 'demo') ? `<div class="card"><b>Add work from an email</b><p class="small muted" style="margin:4px 0 10px">Share an email from Yahoo Mail (⋯ › Share › WorkFlow AI), or paste it here. You can also sign in to your email in Settings.</p><div class="row"><button class="btn primary small" data-action="paste-email">Paste an email</button><button class="btn small" data-action="new-activity">Add a task</button></div></div>` : '';
   return `${banner}
   <div class="card brief"><h2>AI briefing · ${esc(fmtDate(now))}</h2><p>${esc(briefingText(s, now))}</p></div>
   <div class="stats">
@@ -197,9 +201,9 @@ function viewInbox() {
   else if (ui.inboxFilter === 'review') list = list.filter(e => e.analysis?.needsReview);
   else if (ui.inboxFilter !== 'all') list = list.filter(e => e.analysis?.category === ui.inboxFilter);
   const accts = s.accounts;
-  return `<div class="card"><div class="row"><div class="body" style="flex:1">${accts.length ? accts.map(a => `<div class="small"><b>${esc(a.provider === 'demo' ? 'Sample inbox' : a.provider === 'gmail' ? 'Gmail' : a.provider === 'imap' ? (a.label || 'Email') : 'Outlook')}</b> ${esc(a.address || '')} · ${a.status === 'connected' ? `last sync ${a.lastSync ? esc(relDay(a.lastSync)) + ' ' + esc(fmtTime(a.lastSync)) : 'never'}` : `<span class="pill bad">${esc(a.status === 'reauth' ? 'Sign in again' : 'Sync error')}</span>`}</div>`).join('') : '<span class="muted small">No email accounts connected.</span>'}</div>
+  return `<div class="card"><div class="row"><div class="body" style="flex:1">${accts.length ? accts.map(a => `<div class="small"><b>${esc(a.provider === 'demo' ? 'Sample inbox' : a.provider === 'gmail' ? 'Gmail' : a.provider === 'imap' ? (a.label || 'Email') : a.provider === 'notification' ? `${a.label} (notifications)` : 'Outlook')}</b> ${esc(a.address || '')} · ${a.status === 'connected' ? `last sync ${a.lastSync ? esc(relDay(a.lastSync)) + ' ' + esc(fmtTime(a.lastSync)) : 'never'}` : `<span class="pill bad">${esc(a.status === 'reauth' ? 'Sign in again' : 'Sync error')}</span>`}</div>`).join('') : '<span class="muted small">No email accounts connected.</span>'}</div>
     <button class="btn small" data-action="paste-email">Paste email</button><button class="btn small primary" data-action="sync">${icon('sync', 'width=16 height=16')} Sync</button></div></div>
-  ${mailAccts.length > 1 ? `<div class="tabs">${[['all', 'All accounts'], ...mailAccts.map(a => [a.id, a.provider === 'demo' ? 'Sample inbox' : a.address])].map(([k, l]) => `<button data-inbox-account="${esc(k)}" class="${(ui.inboxAccount || 'all') === k ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>` : ''}
+  ${mailAccts.length > 1 ? `<div class="tabs">${[['all', 'All accounts'], ...mailAccts.map(a => [a.id, a.provider === 'demo' ? 'Sample inbox' : a.provider === 'notification' && a.address !== a.label ? `${a.label} · ${a.address}` : a.address])].map(([k, l]) => `<button data-inbox-account="${esc(k)}" class="${(ui.inboxAccount || 'all') === k ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>` : ''}
   <div class="tabs">${filters.map(([k, l]) => `<button data-inbox-filter="${esc(k)}" class="${ui.inboxFilter === k ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>
   <div class="card">${list.length ? `<div class="list">${list.slice(0, 300).map(emailItem).join('')}</div>` : `<div class="empty"><b>No emails here</b>${s.accounts.length ? 'Pull to sync or change the filter.' : 'Connect an account in Settings, or load sample emails.'}</div>`}</div>`;
 }
@@ -329,10 +333,16 @@ function viewSettings() {
   return `
   <div class="section-title">Email accounts</div>
   <div class="card">
-    ${s.accounts.length ? `<div class="list">${s.accounts.map(a => `<div class="item"><div class="body"><div class="title">${esc(a.provider === 'demo' ? 'Sample inbox (simulated)' : a.provider === 'gmail' ? 'Gmail' : a.provider === 'imap' ? (a.label || 'Email') + ' (password sign-in)' : 'Outlook')} ${a.address ? '· ' + esc(a.address) : ''}</div><div class="meta"><span class="pill ${a.status === 'connected' ? 'ok' : 'bad'}">${esc(a.status)}</span>${a.lastSync ? `<span>Synced ${esc(fmtDate(a.lastSync, true))}</span>` : ''}${a.error ? `<span>${esc(a.error)}</span>` : ''}</div></div>${a.provider === 'imap' ? `<label class="small row" style="gap:4px"><input type="checkbox" data-notify-acct="${a.id}" ${a.notify !== false ? 'checked' : ''}> New-mail alerts</label>` : ''}${a.status === 'reauth' ? `<button class="btn small" data-reconnect="${a.id}">Sign in</button>` : ''}<button class="btn small bad" data-disconnect="${a.id}">Remove</button></div>`).join('')}</div>` : '<p class="muted small">No accounts yet.</p>'}
+    ${s.accounts.length ? `<div class="list">${s.accounts.map(a => `<div class="item"><div class="body"><div class="title">${esc(a.provider === 'demo' ? 'Sample inbox (simulated)' : a.provider === 'gmail' ? 'Gmail' : a.provider === 'imap' ? (a.label || 'Email') + ' (password sign-in)' : a.provider === 'notification' ? `${a.label} (from notifications)` : 'Outlook')} ${a.address ? '· ' + esc(a.address) : ''}</div><div class="meta"><span class="pill ${a.status === 'connected' ? 'ok' : 'bad'}">${esc(a.status)}</span>${a.lastSync ? `<span>Synced ${esc(fmtDate(a.lastSync, true))}</span>` : ''}${a.error ? `<span>${esc(a.error)}</span>` : ''}</div></div>${a.provider === 'imap' ? `<label class="small row" style="gap:4px"><input type="checkbox" data-notify-acct="${a.id}" ${a.notify !== false ? 'checked' : ''}> New-mail alerts</label>` : ''}${a.status === 'reauth' ? `<button class="btn small" data-reconnect="${a.id}">Sign in</button>` : ''}<button class="btn small bad" data-disconnect="${a.id}">Remove</button></div>`).join('')}</div>` : '<p class="muted small">No accounts yet.</p>'}
     <div class="row" style="margin-top:10px">${P.imapSupported ? '<button class="btn primary" data-action="connect-imap">Add an email account</button>' : ''}<button class="btn" data-action="connect-gmail">Connect Gmail</button><button class="btn" data-action="connect-outlook">Connect Outlook</button>${s.accounts.some(a => a.provider === 'demo') ? '<button class="btn" data-action="simulate-reply">Simulate a reply</button>' : '<button class="btn" data-action="load-demo">Load sample emails</button>'}</div>
     <p class="small muted">Add as many accounts as you like; each keeps its own inbox (filter in Inbox). For password sign-in accounts, the phone checks for new mail about every 15 minutes, even when the app is closed, and notifies you. Read-only: WorkFlow AI never sends, forwards, deletes or changes email.</p>
   </div>
+  ${P.notifReadingSupported ? `<div class="section-title">Notification reading (no login)</div>
+  <div class="card"><div class="row"><span style="flex:1">Status: <b>${P.notifAccess() ? 'On' : 'Off'}</b></span><button class="btn small" data-action="notif-guide">${P.notifAccess() ? 'Help' : 'Turn on'}</button></div>
+    <label class="toggle"><span>Read email apps (Yahoo Mail, Gmail, Outlook, Samsung Email, work mail apps)</span><input type="checkbox" data-notif-opt="notifEmail" ${st.notifEmail !== false ? 'checked' : ''}></label>
+    <label class="toggle"><span>Also read WhatsApp, Teams, Slack, Telegram and SMS</span><input type="checkbox" data-notif-opt="notifChat" ${st.notifChat ? 'checked' : ''}></label>
+    <label class="toggle"><span>Alert me when a message looks like a task</span><input type="checkbox" data-notif-opt="notifAlerts" ${st.notifAlerts !== false ? 'checked' : ''}></label>
+    <p class="small muted" style="margin-bottom:0">Notifications only show the start of long emails. For the full text, open the email and Share it to WorkFlow AI.</p></div>` : ''}
   <form data-form="settings">
   <div class="section-title">Profile</div>
   <div class="card"><label class="f">Name<input name="user.name" value="${esc(s.user.name)}"></label><label class="f">My email addresses (comma separated)<input name="user.emails" value="${esc(s.user.emails.join(', '))}"></label><label class="f">VIP senders (always important)<input name="vipSenders" value="${esc((st.vipSenders || []).join(', '))}" placeholder="boss@company.com"></label></div>
@@ -504,7 +514,9 @@ let syncLock = false;
 async function syncAll({ quiet = false } = {}) {
   if (syncLock) return;
   const s = S();
+  const got = await drainCaptured({ show: !quiet });
   const real = s.accounts.filter(a => a.provider === 'gmail' || a.provider === 'outlook' || a.provider === 'imap');
+  if (!real.length && P.notifReadingSupported && P.notifAccess()) { if (!quiet && !got) toast('No new notifications yet. New emails appear here as they arrive.'); return; }
   if (!real.length) { if (!quiet) toast(s.accounts.length ? 'Sample inbox is up to date. Sign in with your email in Settings.' : 'No email accounts connected yet.'); return; }
   syncLock = true; ui.syncing = true; ui.syncMsg = 'Syncing email…'; render();
   const analyse = I.makeAiAnalyser(s.settings);
@@ -558,6 +570,44 @@ async function exportReport(kind, type = ui.reportType) {
     else P.printHtml(r.title, toHtml(r));
     store.log('report.exported', 'report', type, kind);
   } catch (e) { fail(e); }
+}
+
+const APP_NAMES = { 'com.yahoo.mobile.client.android.mail': 'Yahoo Mail', 'com.google.android.gm': 'Gmail', 'com.microsoft.office.outlook': 'Outlook', 'com.microsoft.office.outlook.lite': 'Outlook Lite', 'com.samsung.android.email.provider': 'Samsung Email', 'com.whatsapp': 'WhatsApp', 'com.whatsapp.w4b': 'WhatsApp Business', 'com.microsoft.teams': 'Teams', 'com.Slack': 'Slack', 'org.telegram.messenger': 'Telegram', 'com.google.android.apps.messaging': 'Messages', 'com.samsung.android.messaging': 'Messages' };
+let draining = false;
+async function drainCaptured({ show = false } = {}) {
+  if (!P.notifReadingSupported || draining) return 0;
+  const items = P.takeCaptured();
+  if (!items.length) return 0;
+  draining = true;
+  try {
+    const s = S(); const emails = [];
+    for (const it of items) {
+      const app = APP_NAMES[it.pkg] || it.app || it.pkg;
+      const acctKey = `notif:${it.pkg}:${(it.kind === 'email' ? it.account : '') || ''}`;
+      if (!s.accounts.some(a => a.id === acctKey)) s.accounts.push({ id: acctKey, provider: 'notification', address: it.kind === 'email' && it.account ? it.account : app, label: app, status: 'connected', connectedAt: new Date().toISOString(), lastSync: null });
+      const acct = s.accounts.find(a => a.id === acctKey); acct.lastSync = new Date().toISOString();
+      const body = String(it.body || it.text || '');
+      const subject = it.kind === 'email' ? String(it.text || '').split('\n')[0] : (it.conversation || `${app} message`);
+      emails.push({ provider: 'notification', accountId: acctKey, providerId: it.id, threadId: it.kind === 'chat' ? `n:${it.pkg}:${it.conversation || it.title}` : null, from: it.title || app, to: s.user.emails.slice(0, 1), date: new Date(Number(it.time) || Date.now()).toISOString(), subject, body: body.startsWith(subject) || it.kind === 'chat' ? body : `${subject}\n${body}`, labels: [app] });
+    }
+    const r = await store.ingest(emails, { analyse: I.makeAiAnalyser(s.settings) });
+    if (show && r.added) toast(r.proposals ? `${r.added} new message${r.added > 1 ? 's' : ''}, ${r.proposals} possible task${r.proposals > 1 ? 's' : ''} to approve` : `${r.added} new message${r.added > 1 ? 's' : ''} read`);
+    return r.added;
+  } finally { draining = false; }
+}
+
+function notifGuideSheet() {
+  return () => {
+    const on = P.notifAccess();
+    return `<h3>${on ? '✅ Notification reading is on' : 'Allow notification reading'}</h3>
+    ${on ? '<p>WorkFlow AI now reads new notifications from your email apps and turns instructions into tasks for you to approve. Make sure notifications are switched on in Yahoo Mail, Gmail, Outlook or your work email app.</p>' : `
+    <p class="muted" style="margin-top:0">No login needed. WorkFlow AI reads the notifications your email apps show and finds tasks and deadlines. It never replies, dismisses or sends anything, and everything stays on this phone.</p>
+    <ol style="padding-left:20px;line-height:1.6"><li>Tap <b>Open settings</b>, find <b>WorkFlow AI</b> and switch it on.</li>
+    <li>If Android says <b>"Restricted setting"</b> (common for apps installed from a file): tap <b>Open app info</b>, tap <b>⋮</b> at the top right, choose <b>Allow restricted settings</b>, then repeat step 1.</li>
+    <li>Come back here.</li></ol>
+    <div class="row"><button class="btn primary" data-action="open-notif-access" style="flex:1">Open settings</button><button class="btn" data-action="open-app-info">Open app info</button></div>`}
+    <div class="row end" style="margin-top:12px"><button class="btn small" data-action="close-sheet">${on ? 'Done' : 'Later'}</button></div>`;
+  };
 }
 
 let lastMailCfg = '';
@@ -677,6 +727,20 @@ document.addEventListener('click', async (ev) => {
         S().accounts = S().accounts.filter(x => x.id !== a.id); store.log('account.removed', 'account', a.id, a.address); store.changed(); return closeSheet();
       }
       case 'load-demo': return loadDemo();
+      case 'open-notif-access': return P.openNotifAccess();
+      case 'open-app-info': return P.openAppInfo();
+      case 'notif-guide': return openSheet(notifGuideSheet());
+      case 'start-notif': {
+        const form = document.querySelector('form[data-form="onboard"]'); const f = new FormData(form);
+        const name = String(f.get('name') || '').trim();
+        if (!name) { form.querySelector('input[name=name]').focus(); return toast('Enter your name first'); }
+        const s = S(); s.user.name = name; s.user.onboarded = true;
+        store.log('user.onboarded', 'user', null, `${name} (notification reading)`); store.changed();
+        if (f.get('demo')) await loadDemo();
+        P.requestNotificationPermission().catch(() => {});
+        if (!P.notifAccess()) { openSheet(notifGuideSheet()); P.openNotifAccess(); }
+        return;
+      }
       case 'start-local': {
         const form = document.querySelector('form[data-form="onboard"]'); const f = new FormData(form);
         const name = String(f.get('name') || '').trim();
@@ -703,6 +767,7 @@ document.addEventListener('click', async (ev) => {
 document.addEventListener('change', async (ev) => {
   const t = ev.target;
   if (t.matches('[data-plan-from]')) { ui.planFrom = t.value || isoDate(new Date()); return; }
+  if (t.matches('[data-notif-opt]')) { store.updateSettings({ [t.dataset.notifOpt]: t.checked }); const st = S().settings; P.configureNotifReading(st.notifEmail !== false, !!st.notifChat, st.notifAlerts !== false); return; }
   if (t.matches('[data-notify-acct]')) { const a = S().accounts.find(x => x.id === t.dataset.notifyAcct); if (a) { a.notify = t.checked; store.log('account.alerts', 'account', a.id, t.checked ? 'on' : 'off'); store.changed(); } return; }
   if (t.matches('[data-action="toggle-archived"]')) { ui.showArchived = t.checked; render(); return; }
   if (t.matches('[data-action="import-backup"]') && t.files[0]) {
@@ -803,6 +868,9 @@ function setupAutoSync() {
 async function main() {
   try { await store.load(); } catch (e) { console.error('Could not load saved data', e); }
   store.subscribe(() => { render(); rescheduleReminders(); syncMailWatch(); });
+  { const st = S().settings; P.configureNotifReading(st.notifEmail !== false, !!st.notifChat, st.notifAlerts !== false); }
+  drainCaptured();
+  setInterval(() => { if (document.visibilityState === 'visible') { drainCaptured({ show: true }); if (ui.sheet && document.querySelector('.sheet h3')?.textContent.includes('notification reading')) render(); } }, 8000);
   syncMailWatch();
   render(); rescheduleReminders(); setupAutoSync();
   P.onShare(d => {
@@ -812,10 +880,10 @@ async function main() {
     if (!S().user.onboarded) { S().user.onboarded = true; store.changed(); }
     ui.view = 'today'; openSheet(pasteSheet({ body: text, subject, from }));
   });
-  P.onDeepLink(url => { if (/[?&](code|error)=/.test(url)) handleOAuthUrl(url); else if (/newmail/.test(url)) { ui.view = 'inbox'; render(); syncAll({ quiet: true }); } else if (/briefing/.test(url)) { ui.view = 'today'; render(); } });
+  P.onDeepLink(url => { if (/[?&](code|error)=/.test(url)) handleOAuthUrl(url); else if (/captured/.test(url)) { drainCaptured().then(() => { ui.view = 'approve'; ui.approvalTab = 'pending'; render(); }); } else if (/newmail/.test(url)) { ui.view = 'inbox'; render(); syncAll({ quiet: true }); } else if (/briefing/.test(url)) { ui.view = 'today'; render(); } });
   // Web OAuth redirect (Microsoft) lands back on this page with ?code=
   if (!P.isNative && /[?&](code|error)=/.test(location.search)) { const url = location.href; history.replaceState(null, '', location.pathname); handleOAuthUrl(url); }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { render(); const last = Math.max(0, ...S().accounts.map(a => a.lastSync ? new Date(a.lastSync).getTime() : 0)); if (Date.now() - last > 5 * 60000) syncAll({ quiet: true }); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { drainCaptured({ show: true }); render(); const last = Math.max(0, ...S().accounts.map(a => a.lastSync ? new Date(a.lastSync).getTime() : 0)); if (Date.now() - last > 5 * 60000) syncAll({ quiet: true }); } });
   globalThis.addEventListener('wf-reminder', e => { store.notify(e.detail.title, e.detail.body); store.changed(); });
   globalThis.__wfBack = () => { if (ui.sheet) { closeSheet(); return true; } if (ui.view !== 'today') { ui.view = 'today'; render(); return true; } return false; };
   setTimeout(() => syncAll({ quiet: true }), 1500);

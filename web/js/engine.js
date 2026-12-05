@@ -90,6 +90,7 @@ export function fingerprint(email) {
 }
 
 function addressedToUser(email, userEmails) {
+  if (email.provider === 'notification') return true; // shown on the user's own phone
   const to = (email.to || []).map(emailAddress);
   return userEmails.length === 0 || to.some(a => userEmails.includes(a));
 }

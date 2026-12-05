@@ -109,6 +109,14 @@ export function onDeepLink(fn) { linkHandlers.add(fn); if (isNative) { const p =
 
 export function appInfo() { if (isNative) { try { return JSON.parse(N.appInfo()); } catch (_) { /* ignore */ } } return { platform: 'web', version: 'web' }; }
 
+// ---- Reading notifications from email / chat apps (Android) ----
+export const notifReadingSupported = isNative && typeof N.notifAccessEnabled === 'function';
+export function notifAccess() { return notifReadingSupported ? !!N.notifAccessEnabled() : false; }
+export function openNotifAccess() { if (notifReadingSupported) N.openNotifAccessSettings(); }
+export function openAppInfo() { if (notifReadingSupported) N.openAppInfo(); }
+export function takeCaptured() { if (!notifReadingSupported) return []; try { return JSON.parse(N.takeCapturedNotifications() || '[]'); } catch (_) { return []; } }
+export function configureNotifReading(email, chat, alerts) { if (notifReadingSupported) N.configureNotifReading(!!email, !!chat, !!alerts); }
+
 /** Background new-mail checks (Android): the list of password-sign-in accounts to watch. */
 export function setMailAccounts(list) { if (isNative && typeof N.setMailAccounts === 'function') N.setMailAccounts(JSON.stringify(list)); }
 
