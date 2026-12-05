@@ -5,6 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -57,3 +60,14 @@ jobs:
             android/app/build/outputs/apk/**/*.apk
             android/app/build/outputs/bundle/**/*.aab
           if-no-files-found: error
+
+      # Publish the APKs as a GitHub Release so they can be downloaded straight to a phone.
+      - name: Publish release with APK files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/WorkFlowAI-${{ github.run_number }}-test.apk
+          if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then cp android/app/build/outputs/apk/release/app-release.apk dist/WorkFlowAI-${{ github.run_number }}.apk; fi
+          if [ -f android/app/build/outputs/bundle/release/app-release.aab ]; then cp android/app/build/outputs/bundle/release/app-release.aab dist/WorkFlowAI-${{ github.run_number }}.aab; fi
+          gh release create "build-${{ github.run_number }}" dist/* --title "WorkFlow AI build ${{ github.run_number }}" --notes "Built from ${{ github.sha }}. Install the .apk on Android (allow installs from unknown sources)." --target "${{ github.sha }}"
