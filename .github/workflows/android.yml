@@ -1,0 +1,59 @@
+name: Build Android APK and AAB
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      HAS_KEY: ${{ secrets.WF_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run engine tests
+        run: node --test tests/*.test.js
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.11.1
+
+      - name: Build debug APK (installable for testing)
+        run: gradle -p android assembleDebug --no-daemon
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+
+      - name: Restore release keystore
+        if: env.HAS_KEY == 'true'
+        run: echo "${{ secrets.WF_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"
+
+      - name: Build signed release APK and AAB
+        if: env.HAS_KEY == 'true'
+        run: gradle -p android assembleRelease bundleRelease --no-daemon
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          WF_KEYSTORE_FILE: ${{ runner.temp }}/release.jks
+          WF_KEYSTORE_PASSWORD: ${{ secrets.WF_KEYSTORE_PASSWORD }}
+          WF_KEY_ALIAS: ${{ secrets.WF_KEY_ALIAS }}
+          WF_KEY_PASSWORD: ${{ secrets.WF_KEY_PASSWORD }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: workflow-ai-android
+          path: |
+            android/app/build/outputs/apk/**/*.apk
+            android/app/build/outputs/bundle/**/*.aab
+          if-no-files-found: error

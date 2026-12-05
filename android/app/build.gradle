@@ -1,0 +1,49 @@
+plugins { id 'com.android.application' }
+
+// Release signing comes from environment variables (CI secrets) or keystore.properties.
+def ksProps = new Properties()
+def ksFile = rootProject.file('keystore.properties')
+if (ksFile.exists()) ksFile.withInputStream { ksProps.load(it) }
+def sec = { String k -> System.getenv(k) ?: ksProps.getProperty(k) }
+
+android {
+    namespace 'com.workflowai.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.workflowai.app'
+        minSdk 26
+        targetSdk 35
+        versionCode ((System.getenv('VERSION_CODE') ?: '1') as int)
+        versionName '1.0.0'
+    }
+
+    signingConfigs {
+        release {
+            if (sec('WF_KEYSTORE_FILE')) {
+                storeFile file(sec('WF_KEYSTORE_FILE'))
+                storePassword sec('WF_KEYSTORE_PASSWORD')
+                keyAlias sec('WF_KEY_ALIAS')
+                keyPassword sec('WF_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (sec('WF_KEYSTORE_FILE')) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+
+    // The shared web app (../../web) is bundled into the APK as assets/www.
+    sourceSets { main { assets.srcDirs += ["$buildDir/generated/wfassets"] } }
+}
+
+tasks.register('copyWebApp', Copy) {
+    from rootProject.file('../web')
+    into "$buildDir/generated/wfassets/www"
+}
+preBuild.dependsOn 'copyWebApp'

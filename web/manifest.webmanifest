@@ -1,0 +1,9 @@
+{
+  "name": "WorkFlow AI",
+  "short_name": "WorkFlow",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f5f6fa",
+  "theme_color": "#3f5bd9",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
