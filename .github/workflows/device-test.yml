@@ -25,7 +25,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Make the web app run on older Android WebViews (Chrome 62+)
-        run: npx -y esbuild@0.24.2 web/js/*.js --outdir=web/js --allow-overwrite --target=chrome62 --format=esm --log-level=warning
+        run: npx -y esbuild@0.24.2 $(ls web/js/*.js | grep -v polyfill) --outdir=web/js --allow-overwrite --target=chrome62 --format=esm --log-level=warning
 
       - name: Build test APK
         run: gradle -p android assembleRelease --no-daemon
