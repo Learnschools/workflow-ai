@@ -93,6 +93,24 @@ function render() {
   window.scrollTo(0, scrollY);
 }
 
+function imapFields(a) {
+  const preset = I.imapPreset(a.address || '');
+  return `<label class="f">Email address<input name="address" type="email" autocomplete="email" inputmode="email" value="${esc(a.address || '')}" placeholder="you@company.com" required data-imap-email></label>
+    ${P.imapSupported ? `<label class="f">Password<input name="password" type="password" autocomplete="current-password" placeholder="Email password or app password"></label>
+    <div class="small muted" data-imap-hint style="margin:-4px 0 10px">${esc(a.address ? (preset.note || '') : 'Gmail and Yahoo need an app password. Your password is stored encrypted on this phone only.')}</div>
+    <details class="small"><summary class="muted">Server settings (optional)</summary>
+      <div class="f2" style="margin-top:8px"><label class="f">IMAP server<input name="host" value="${esc(a.host || '')}" placeholder="${esc(preset.host || 'imap.company.com')}"></label><label class="f">Port<input name="port" type="number" value="${esc(a.port || 993)}"></label></div>
+      <label class="f">Username (if different from email)<input name="user" value="${esc(a.user && a.user !== a.address ? a.user : '')}"></label>
+    </details>` : ''}`;
+}
+
+function imapSheet(existing) {
+  return () => `<h3>${existing ? 'Sign in again' : 'Sign in with email and password'}</h3>
+    <p class="small muted" style="margin-top:0">Read-only. WorkFlow AI never sends, deletes or marks your email as read.</p>
+    <form data-form="imap" data-id="${esc(existing?.id || '')}">${imapFields(existing || {})}
+    <div class="row end"><button type="button" class="btn small" data-action="close-sheet">Cancel</button><button class="btn small primary">Sign in</button></div></form>`;
+}
+
 function viewOnboarding() {
   return `<div class="content"><div class="onboard card">
     <div class="logo-big">W</div>
@@ -100,11 +118,11 @@ function viewOnboarding() {
     <p class="muted">WorkFlow AI reads your work email (read-only), finds instructions and deadlines, and proposes activities for you to approve. Nothing is added to your plan, and no email is ever sent, without your approval.</p>
     <form data-form="onboard">
       <label class="f">Your name<input name="name" required autocomplete="name" placeholder="e.g. Sam Moyo"></label>
-      <label class="f">Your work email address(es), comma separated<input name="emails" placeholder="you@company.com" inputmode="email"></label>
-      <label class="toggle"><span>Load realistic sample emails so I can try it now</span><input type="checkbox" name="demo" checked></label>
-      <div class="row end" style="margin-top:12px"><button class="btn primary" type="submit">Get started</button></div>
+      ${imapFields({})}
+      <label class="toggle"><span>Also load sample emails to explore</span><input type="checkbox" name="demo"></label>
+      <div class="row end" style="margin-top:12px"><button class="btn primary" type="submit" style="flex:1">${P.imapSupported ? 'Sign in' : 'Get started'}</button></div>
     </form>
-    <p class="small muted">You can connect Gmail and Outlook later in Settings.</p>
+    <p class="small muted">${P.imapSupported ? 'Leave the password empty to try the app with sample emails only.' : 'Email and password sign-in works in the Android app. Here you can try sample emails, or connect Gmail/Outlook in Settings.'}</p>
   </div></div>`;
 }
 
@@ -122,7 +140,7 @@ function viewToday() {
   const done = s.activities.filter(a => a.status === 'done').length;
   const trend = [...Array(7)].map((_, i) => { const d = addDays(weekStart, i - 0); return { label: d.toLocaleDateString(undefined, { weekday: 'narrow' }), n: s.activities.filter(a => a.completedAt && startOfDay(a.completedAt).getTime() === d.getTime()).length }; });
   const max = Math.max(1, ...trend.map(t => t.n));
-  const banner = !s.accounts.some(a => a.provider !== 'demo') ? `<div class="banner"><span>Connect Gmail or Outlook to start analysing your real email.</span><span class="spacer"></span><button class="btn small" data-nav="settings">Connect</button></div>` : '';
+  const banner = !s.accounts.some(a => a.provider !== 'demo') ? `<div class="banner"><span>Sign in with your email to start analysing your real messages.</span><span class="spacer"></span><button class="btn small" data-nav="settings">Connect</button></div>` : '';
   return `${banner}
   <div class="card brief"><h2>AI briefing · ${esc(fmtDate(now))}</h2><p>${esc(briefingText(s, now))}</p></div>
   <div class="stats">
@@ -168,7 +186,7 @@ function viewInbox() {
   else if (ui.inboxFilter === 'review') list = list.filter(e => e.analysis?.needsReview);
   else if (ui.inboxFilter !== 'all') list = list.filter(e => e.analysis?.category === ui.inboxFilter);
   const accts = s.accounts;
-  return `<div class="card"><div class="row"><div class="body" style="flex:1">${accts.length ? accts.map(a => `<div class="small"><b>${esc(a.provider === 'demo' ? 'Sample inbox' : a.provider === 'gmail' ? 'Gmail' : 'Outlook')}</b> ${esc(a.address || '')} · ${a.status === 'connected' ? `last sync ${a.lastSync ? esc(relDay(a.lastSync)) + ' ' + esc(fmtTime(a.lastSync)) : 'never'}` : `<span class="pill bad">${esc(a.status === 'reauth' ? 'Sign in again' : 'Sync error')}</span>`}</div>`).join('') : '<span class="muted small">No email accounts connected.</span>'}</div>
+  return `<div class="card"><div class="row"><div class="body" style="flex:1">${accts.length ? accts.map(a => `<div class="small"><b>${esc(a.provider === 'demo' ? 'Sample inbox' : a.provider === 'gmail' ? 'Gmail' : a.provider === 'imap' ? (a.label || 'Email') : 'Outlook')}</b> ${esc(a.address || '')} · ${a.status === 'connected' ? `last sync ${a.lastSync ? esc(relDay(a.lastSync)) + ' ' + esc(fmtTime(a.lastSync)) : 'never'}` : `<span class="pill bad">${esc(a.status === 'reauth' ? 'Sign in again' : 'Sync error')}</span>`}</div>`).join('') : '<span class="muted small">No email accounts connected.</span>'}</div>
     <button class="btn small" data-action="paste-email">Paste email</button><button class="btn small primary" data-action="sync">${icon('sync', 'width=16 height=16')} Sync</button></div></div>
   <div class="tabs">${filters.map(([k, l]) => `<button data-inbox-filter="${esc(k)}" class="${ui.inboxFilter === k ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>
   <div class="card">${list.length ? `<div class="list">${list.slice(0, 300).map(emailItem).join('')}</div>` : `<div class="empty"><b>No emails here</b>${s.accounts.length ? 'Pull to sync or change the filter.' : 'Connect an account in Settings, or load sample emails.'}</div>`}</div>`;
@@ -299,8 +317,8 @@ function viewSettings() {
   return `
   <div class="section-title">Email accounts</div>
   <div class="card">
-    ${s.accounts.length ? `<div class="list">${s.accounts.map(a => `<div class="item"><div class="body"><div class="title">${esc(a.provider === 'demo' ? 'Sample inbox (simulated)' : a.provider === 'gmail' ? 'Gmail' : 'Outlook')} ${a.address ? '· ' + esc(a.address) : ''}</div><div class="meta"><span class="pill ${a.status === 'connected' ? 'ok' : 'bad'}">${esc(a.status)}</span>${a.lastSync ? `<span>Synced ${esc(fmtDate(a.lastSync, true))}</span>` : ''}${a.error ? `<span>${esc(a.error)}</span>` : ''}</div></div>${a.status === 'reauth' ? `<button class="btn small" data-reconnect="${a.id}">Sign in</button>` : ''}<button class="btn small bad" data-disconnect="${a.id}">Remove</button></div>`).join('')}</div>` : '<p class="muted small">No accounts yet.</p>'}
-    <div class="row" style="margin-top:10px"><button class="btn" data-action="connect-gmail">Connect Gmail</button><button class="btn" data-action="connect-outlook">Connect Outlook</button>${s.accounts.some(a => a.provider === 'demo') ? '<button class="btn" data-action="simulate-reply">Simulate a reply</button>' : '<button class="btn" data-action="load-demo">Load sample emails</button>'}</div>
+    ${s.accounts.length ? `<div class="list">${s.accounts.map(a => `<div class="item"><div class="body"><div class="title">${esc(a.provider === 'demo' ? 'Sample inbox (simulated)' : a.provider === 'gmail' ? 'Gmail' : a.provider === 'imap' ? (a.label || 'Email') + ' (password sign-in)' : 'Outlook')} ${a.address ? '· ' + esc(a.address) : ''}</div><div class="meta"><span class="pill ${a.status === 'connected' ? 'ok' : 'bad'}">${esc(a.status)}</span>${a.lastSync ? `<span>Synced ${esc(fmtDate(a.lastSync, true))}</span>` : ''}${a.error ? `<span>${esc(a.error)}</span>` : ''}</div></div>${a.status === 'reauth' ? `<button class="btn small" data-reconnect="${a.id}">Sign in</button>` : ''}<button class="btn small bad" data-disconnect="${a.id}">Remove</button></div>`).join('')}</div>` : '<p class="muted small">No accounts yet.</p>'}
+    <div class="row" style="margin-top:10px">${P.imapSupported ? '<button class="btn primary" data-action="connect-imap">Sign in with email & password</button>' : ''}<button class="btn" data-action="connect-gmail">Connect Gmail</button><button class="btn" data-action="connect-outlook">Connect Outlook</button>${s.accounts.some(a => a.provider === 'demo') ? '<button class="btn" data-action="simulate-reply">Simulate a reply</button>' : '<button class="btn" data-action="load-demo">Load sample emails</button>'}</div>
     <p class="small muted">Read-only access. WorkFlow AI never sends, forwards, deletes or changes email.</p>
   </div>
   <form data-form="settings">
@@ -474,8 +492,8 @@ let syncLock = false;
 async function syncAll({ quiet = false } = {}) {
   if (syncLock) return;
   const s = S();
-  const real = s.accounts.filter(a => a.provider === 'gmail' || a.provider === 'outlook');
-  if (!real.length) { if (!quiet) toast(s.accounts.length ? 'Sample inbox is up to date. Connect Gmail or Outlook in Settings.' : 'No email accounts connected yet.'); return; }
+  const real = s.accounts.filter(a => a.provider === 'gmail' || a.provider === 'outlook' || a.provider === 'imap');
+  if (!real.length) { if (!quiet) toast(s.accounts.length ? 'Sample inbox is up to date. Sign in with your email in Settings.' : 'No email accounts connected yet.'); return; }
   syncLock = true; ui.syncing = true; ui.syncMsg = 'Syncing email…'; render();
   const analyse = I.makeAiAnalyser(s.settings);
   let added = 0, props = 0; const errors = [];
@@ -585,7 +603,7 @@ document.addEventListener('click', async (ev) => {
       const a = S().accounts.find(x => x.id === d.disconnect);
       openSheet(() => `<h3>Remove account?</h3><p>${esc(a.address || a.provider)} will be disconnected and its sign-in deleted from this device. Emails and activities already imported stay.</p><div class="row end"><button class="btn small" data-action="close-sheet">Cancel</button><button class="btn small bad" data-action="confirm-disconnect" data-id="${esc(a.id)}">Remove</button></div>`); return;
     }
-    if (d.reconnect) { const a = S().accounts.find(x => x.id === d.reconnect); return connectProvider(a.provider === 'gmail' ? 'gmail' : 'outlook'); }
+    if (d.reconnect) { const a = S().accounts.find(x => x.id === d.reconnect); if (a.provider === 'imap') return openSheet(imapSheet(a)); return connectProvider(a.provider === 'gmail' ? 'gmail' : 'outlook'); }
     switch (d.action) {
       case 'sync': return syncAll();
       case 'more': return openSheet(() => `<h3>More</h3><div class="list">${VIEWS.slice(4).map(([id, l]) => `<div class="item" data-nav="${id}"><span style="width:22px">${icon(id)}</span><div class="body"><div class="title">${l}</div></div>${id === 'followups' && followCount() ? `<span class="pill warn">${followCount()}</span>` : ''}</div>`).join('')}</div>`);
@@ -629,6 +647,7 @@ document.addEventListener('click', async (ev) => {
       case 'archive-project': { const p = S().projects.find(x => x.id === d.id); store.saveProject({ id: p.id, archived: !p.archived }); return closeSheet(); }
       case 'project-report': return exportReport('pdf', 'project');
       case 'connect-gmail': return connectProvider('gmail');
+      case 'connect-imap': return openSheet(imapSheet(null));
       case 'connect-outlook': return connectProvider('outlook');
       case 'confirm-disconnect': {
         const a = S().accounts.find(x => x.id === d.id);
@@ -657,6 +676,7 @@ document.addEventListener('change', async (ev) => {
     return;
   }
   if (t.name === 'rem') t.closest('label').classList.toggle('on', t.checked);
+  if (t.matches('[data-imap-email]')) { const h = t.form.querySelector('[data-imap-hint]'); const p = I.imapPreset(t.value); if (h) h.textContent = p.note || 'Your password is stored encrypted on this phone only.'; const hostIn = t.form.querySelector('input[name=host]'); if (hostIn) hostIn.placeholder = p.host || 'imap.company.com'; }
   if (t.name === 'kind' && t.form) { /* label switches on next render; keep value */ }
 });
 
@@ -675,16 +695,33 @@ document.addEventListener('submit', async (ev) => {
   try {
     if (kind === 'onboard') {
       const s = S();
+      const address = String(f.get('address') || '').trim().toLowerCase();
+      let acct = null;
+      if (f.get('password')) {
+        const btn = form.querySelector('button[type=submit]'); btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Signing in…';
+        try { acct = await I.connectImap({ address, password: f.get('password'), host: f.get('host'), port: f.get('port'), user: f.get('user') }); }
+        catch (e) { btn.disabled = false; btn.textContent = 'Sign in'; throw e; }
+      }
       s.user.name = String(f.get('name')).trim();
-      s.user.emails = String(f.get('emails') || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+      s.user.emails = address ? [address] : [];
       s.user.onboarded = true;
       store.log('user.onboarded', 'user', null, s.user.name);
       store.changed();
-      if (f.get('demo')) await loadDemo();
+      if (f.get('demo') || !acct) await loadDemo();
+      if (acct) await addAccount(acct);
       P.requestNotificationPermission().catch(() => {});
       return render();
     }
     if (kind === 'ask') { const q = String(f.get('q') || ''); form.reset(); return ask(q); }
+    if (kind === 'imap') {
+      const btn = form.querySelector('button:not([type=button])'); btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Signing in…';
+      try {
+        const acct = await I.connectImap({ address: f.get('address'), password: f.get('password'), host: f.get('host'), port: f.get('port'), user: f.get('user') });
+        if (form.dataset.id) { const old = S().accounts.find(a => a.id === form.dataset.id); if (old) { await I.disconnect(old); S().accounts = S().accounts.filter(a => a.id !== old.id); acct.cursor = old.cursor; } }
+        closeSheet(); await addAccount(acct);
+      } catch (e) { btn.disabled = false; btn.textContent = 'Sign in'; throw e; }
+      return;
+    }
     if (kind === 'reject') { store.rejectProposal(form.dataset.id, String(f.get('reason') || '')); closeSheet(); return toast('Proposal rejected'); }
     if (kind === 'proposal') { const data = readActivityForm(form); const act = store.approveProposal(form.dataset.id, data); closeSheet(); return toast(`Approved "${act.title.slice(0, 40)}"`); }
     if (kind === 'activity') {

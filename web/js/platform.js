@@ -108,3 +108,10 @@ globalThis.__wfDeepLink = (url) => { for (const h of linkHandlers) { try { h(url
 export function onDeepLink(fn) { linkHandlers.add(fn); if (isNative) { const p = N.takePendingLink(); if (p) setTimeout(() => fn(p), 0); } return () => linkHandlers.delete(fn); }
 
 export function appInfo() { if (isNative) { try { return JSON.parse(N.appInfo()); } catch (_) { /* ignore */ } } return { platform: 'web', version: 'web' }; }
+
+/** Read-only IMAP (Android only). */
+export const imapSupported = isNative && typeof N.imapFetch === 'function';
+export async function imapFetch(req) {
+  if (!imapSupported) throw new Error('Email and password sign-in works in the Android app. In a browser, use Connect Gmail or Connect Outlook.');
+  return JSON.parse(await nativeAsync('imapFetch', JSON.stringify(req)));
+}

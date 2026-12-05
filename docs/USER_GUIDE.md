@@ -5,7 +5,14 @@ Enter your name and work email address. Tick **Load realistic sample emails** to
 real accounts. Allow notifications when asked.
 
 ## Connect your email
-**More > Settings > Connect Gmail / Connect Outlook.** You sign in on Google's or Microsoft's own page, then return to
+**Simplest: sign in with your email address and password** on the first screen (or Settings > Sign in with email & password).
+Gmail, Yahoo, iCloud and AOL need an *app password* instead of your normal password:
+Gmail: turn on 2-Step Verification, then create one at myaccount.google.com/apppasswords.
+Yahoo: Account security > Generate app password. Work email: your normal password usually works; if not, ask IT for the IMAP server
+and enter it under Server settings. Outlook.com/Hotmail no longer allow password sign-in, so use Connect Outlook for those.
+The password is stored encrypted on your phone only, and access is read-only (messages are not even marked as read).
+
+Alternative: **More > Settings > Connect Gmail / Connect Outlook.** You sign in on Google's or Microsoft's own page, then return to
 the app. Access is read-only: WorkFlow AI never sends, forwards, deletes or changes email. (The developer keys must be
 set up first, see SETUP.md.) Email syncs when you open the app, every 15 minutes while it is open, and when you tap the sync button.
 For an account that is not connected, use **Inbox > Paste email**.

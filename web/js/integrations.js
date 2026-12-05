@@ -2,7 +2,7 @@
 // integrations, read-only. Plus the optional OpenAI analysis pass.
 // Nothing here can send, forward, delete or modify email: only read scopes are requested.
 
-import { http, httpJson, secure, openExternal, isNative, onDeepLink } from './platform.js';
+import { http, httpJson, secure, openExternal, isNative, onDeepLink, imapFetch } from './platform.js';
 import { llmPrompt, mergeLlm } from './engine.js';
 import { uid } from './store.js';
 
@@ -105,7 +105,7 @@ async function finishAccount(provider, tok) {
   return account;
 }
 
-export async function disconnect(account) { await secure.remove(`tok:${account.id}`); }
+export async function disconnect(account) { await secure.remove(`tok:${account.id}`); await secure.remove(`imap:${account.id}`); }
 
 async function accessToken(account) {
   const raw = await secure.get(`tok:${account.id}`);
@@ -216,6 +216,7 @@ export async function syncOutlook(account, settings, onProgress) {
 export async function syncAccount(account, settings, onProgress) {
   if (account.provider === 'gmail') return syncGmail(account, settings, onProgress);
   if (account.provider === 'outlook') return syncOutlook(account, settings, onProgress);
+  if (account.provider === 'imap') return syncImap(account, settings, onProgress);
   return { emails: [], cursor: account.cursor };
 }
 
@@ -240,3 +241,47 @@ export async function testOpenAi(settings) {
 }
 
 export { onDeepLink, http };
+
+// ---------- Simple sign-in: email address + password over IMAP (read-only) ----------
+const IMAP_PRESETS = [
+  { re: /^(gmail|googlemail)\.com$/, host: 'imap.gmail.com', name: 'Gmail', appPassword: 'https://myaccount.google.com/apppasswords', note: 'Gmail needs an app password (turn on 2-Step Verification first), not your normal password.' },
+  { re: /^(yahoo\.[a-z.]+|ymail\.com|rocketmail\.com)$/, host: 'imap.mail.yahoo.com', name: 'Yahoo Mail', appPassword: 'https://login.yahoo.com/myaccount/security/app-password', note: 'Yahoo needs an app password from Account security, not your normal password.' },
+  { re: /^(icloud|me|mac)\.com$/, host: 'imap.mail.me.com', name: 'iCloud Mail', appPassword: 'https://account.apple.com', note: 'iCloud needs an app-specific password.' },
+  { re: /^aol\.com$/, host: 'imap.aol.com', name: 'AOL Mail', appPassword: 'https://login.aol.com/account/security', note: 'AOL needs an app password.' },
+  { re: /^(outlook|hotmail|live|msn)\.[a-z.]+$/, host: null, name: 'Outlook.com', note: 'Microsoft no longer allows password sign-in for Outlook.com. Use Connect Outlook instead.' },
+  { re: /^zoho\.[a-z.]+$/, host: 'imap.zoho.com', name: 'Zoho Mail' },
+  { re: /^gmx\.[a-z.]+$/, host: 'imap.gmx.com', name: 'GMX' },
+];
+export function imapPreset(address) {
+  const domain = String(address || '').split('@')[1]?.toLowerCase() || '';
+  const p = IMAP_PRESETS.find(x => x.re.test(domain));
+  return p ? { ...p, port: 993 } : { host: domain ? `imap.${domain}` : '', port: 993, name: domain || 'Email', note: 'Your work email may use a different server. Ask IT for the IMAP server name if sign-in fails.' };
+}
+
+/** Signs in once to test the details, then stores the password encrypted on the device. */
+export async function connectImap({ address, password, host, port, user }) {
+  address = String(address || '').trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address)) throw new Error('Enter a valid email address.');
+  if (!password) throw new Error('Enter your password.');
+  const preset = imapPreset(address);
+  host = (host || preset.host || '').trim();
+  if (!host) throw new Error(preset.note || 'Enter the IMAP server.');
+  const id = uid('acct');
+  const req = { host, port: Number(port) || 993, user: (user || address).trim(), password, sinceDays: 1, max: 1 };
+  try { await imapFetch(req); } catch (e) {
+    const msg = String(e.message || e).replace(/^AUTH: /, '');
+    throw new Error(/AUTH:/.test(e.message) && preset.note ? `${msg.split('.')[0]}. ${preset.note}` : msg);
+  }
+  await secure.set(`imap:${id}`, password);
+  return { id, provider: 'imap', address, host, port: req.port, user: req.user, label: preset.name, status: 'connected', connectedAt: new Date().toISOString(), lastSync: null, cursor: null };
+}
+
+export async function syncImap(account, settings, onProgress) {
+  onProgress?.(`Reading ${account.address}…`);
+  let r;
+  try {
+    r = await imapFetch({ host: account.host, port: account.port || 993, user: account.user || account.address, passwordKey: `imap:${account.id}`, sinceDays: settings.syncDays || 14, max: 150, cursor: account.cursor ? JSON.parse(account.cursor) : {} });
+  } catch (e) { if (/AUTH:|Password not found/.test(e.message)) e.reauth = true; e.message = String(e.message).replace(/^AUTH: /, ''); throw e; }
+  const emails = r.messages.map(m => ({ provider: 'imap', accountId: account.id, providerId: m.providerId, threadId: m.threadKey ? `i:${m.threadKey}` : null, from: m.from, to: m.to, cc: m.cc, date: new Date(m.date).toISOString(), subject: m.subject, body: m.body, attachments: m.attachments, labels: [m.folder] }));
+  return { emails, cursor: JSON.stringify(r.cursor) };
+}

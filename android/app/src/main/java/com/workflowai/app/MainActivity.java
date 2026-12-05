@@ -242,6 +242,24 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** Read-only IMAP fetch. The password is read from encrypted storage, never passed from JS each time. */
+        @JavascriptInterface
+        public void imapFetch(String id, String reqJson) {
+            pool.execute(() -> {
+                try {
+                    JSONObject r = new JSONObject(reqJson);
+                    String pw = r.has("password") ? r.getString("password") : SecureStore.get(MainActivity.this, r.getString("passwordKey"));
+                    if (pw == null) throw new IllegalStateException("Password not found. Sign in again.");
+                    r.put("password", pw);
+                    resolve(id, true, ImapReader.fetch(r).toString());
+                } catch (javax.mail.AuthenticationFailedException e) {
+                    resolve(id, false, "AUTH: The email address or password was not accepted. " + (e.getMessage() == null ? "" : e.getMessage()));
+                } catch (Exception e) {
+                    resolve(id, false, "Could not read email: " + e.getMessage());
+                }
+            });
+        }
+
         @JavascriptInterface
         public String secureGet(String key) { return SecureStore.get(MainActivity.this, key); }
 
