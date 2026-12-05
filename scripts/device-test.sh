@@ -2,7 +2,7 @@
 # Runs inside the emulator job: installs the APK, launches it, takes screenshots and collects logs.
 set -x
 OUT=device-results; mkdir -p $OUT
-APK=android/app/build/outputs/apk/debug/app-debug.apk
+APK=android/app/build/outputs/apk/release/app-release.apk
 adb logcat -c
 adb install -r "$APK" > $OUT/install.txt 2>&1; echo "exit=$?" >> $OUT/install.txt
 adb shell pm grant com.workflowai.organizer android.permission.POST_NOTIFICATIONS || true

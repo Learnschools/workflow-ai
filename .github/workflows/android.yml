@@ -34,8 +34,17 @@ jobs:
         with:
           gradle-version: 8.11.1
 
-      - name: Build debug APK (installable for testing)
-        run: gradle -p android assembleDebug --no-daemon
+      - name: Build release APK (signed with your key, or the fixed test key)
+        run: gradle -p android assembleRelease --no-daemon
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+
+      - name: Check the APK like a phone installer would
+        run: |
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          { echo "== apksigner verify"; $BT/apksigner verify -v --print-certs $APK; echo "== zipalign check"; $BT/zipalign -c -v -p 4 $APK | tail -3; echo "== badging"; $BT/aapt2 dump badging $APK | head -40; } > apk-check.txt 2>&1 || true
+          cat apk-check.txt
         env:
           VERSION_CODE: ${{ github.run_number }}
 
@@ -45,7 +54,7 @@ jobs:
 
       - name: Build signed release APK and AAB
         if: env.HAS_KEY == 'true'
-        run: gradle -p android assembleRelease bundleRelease --no-daemon
+        run: gradle -p android bundleRelease --no-daemon
         env:
           VERSION_CODE: ${{ github.run_number }}
           WF_KEYSTORE_FILE: ${{ runner.temp }}/release.jks
@@ -67,7 +76,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist/WorkFlowAI-${{ github.run_number }}-test.apk
-          if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then cp android/app/build/outputs/apk/release/app-release.apk dist/WorkFlowAI-${{ github.run_number }}.apk; fi
+          cp android/app/build/outputs/apk/release/app-release.apk dist/WorkFlowAI-${{ github.run_number }}.apk
+          cp apk-check.txt dist/apk-check.txt
           if [ -f android/app/build/outputs/bundle/release/app-release.aab ]; then cp android/app/build/outputs/bundle/release/app-release.aab dist/WorkFlowAI-${{ github.run_number }}.aab; fi
           gh release create "build-${{ github.run_number }}" dist/* --title "WorkFlow AI build ${{ github.run_number }}" --notes "Built from ${{ github.sha }}. Install the .apk on Android (allow installs from unknown sources)." --target "${{ github.sha }}"

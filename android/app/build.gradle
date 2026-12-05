@@ -25,6 +25,9 @@ android {
             storePassword 'workflowai'
             keyAlias 'workflowai-test'
             keyPassword 'workflowai'
+            enableV1Signing true
+            enableV2Signing true
+            enableV3Signing true
         }
         release {
             if (sec('WF_KEYSTORE_FILE')) {
@@ -33,13 +36,17 @@ android {
                 keyAlias sec('WF_KEY_ALIAS')
                 keyPassword sec('WF_KEY_PASSWORD')
             }
+            enableV1Signing true
+            enableV2Signing true
+            enableV3Signing true
         }
     }
 
     buildTypes {
         release {
             minifyEnabled false
-            if (sec('WF_KEYSTORE_FILE')) signingConfig signingConfigs.release
+            // Your own key when provided; otherwise the fixed test key, so the release APK is always installable.
+            signingConfig sec('WF_KEYSTORE_FILE') ? signingConfigs.release : signingConfigs.debug
         }
     }
 
