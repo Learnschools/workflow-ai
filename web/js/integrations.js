@@ -258,22 +258,67 @@ export function imapPreset(address) {
   return p ? { ...p, port: 993 } : { host: domain ? `imap.${domain}` : '', port: 993, name: domain || 'Email', note: 'Your work email may use a different server. Ask IT for the IMAP server name if sign-in fails.' };
 }
 
+/**
+ * Finds the IMAP server for any address, including company domains:
+ * 1. known providers, 2. Thunderbird's public autoconfig database,
+ * 3. the domain's MX records (Google Workspace, Microsoft 365, Zoho...),
+ * 4. common names (imap.domain, mail.domain, domain).
+ */
+export async function discoverImap(address) {
+  const domain = String(address).split('@')[1]?.toLowerCase() || '';
+  const preset = imapPreset(address);
+  if (preset.re) return { candidates: preset.host ? [preset.host] : [], preset };
+  const cands = [];
+  let hint = null;
+  try {
+    const r = await http({ url: `https://autoconfig.thunderbird.net/v1.1/${encodeURIComponent(domain)}`, timeoutMs: 8000 });
+    if (r.status === 200) for (const m of r.body.matchAll(/<incomingServer type="imap">[\s\S]*?<hostname>([^<]+)<\/hostname>/g)) cands.push(m[1].replace('%EMAILDOMAIN%', domain));
+  } catch (_) { /* offline or blocked: continue */ }
+  try {
+    const r = await http({ url: `https://dns.google/resolve?name=${encodeURIComponent(domain)}&type=MX`, timeoutMs: 8000 });
+    const mx = (JSON.parse(r.body).Answer || []).map(a => String(a.data).split(' ').pop().replace(/\.$/, '').toLowerCase());
+    if (mx.some(h => /google(mail)?\.com$/.test(h))) { cands.unshift('imap.gmail.com'); hint = 'Your company email is run by Google Workspace. Use an app password (Google Account > Security > App passwords). If your company has turned that off, ask IT to allow IMAP.'; }
+    else if (mx.some(h => /outlook\.com$|office365|protection\.outlook/.test(h))) { cands.unshift('outlook.office365.com'); hint = 'Your company email is run by Microsoft 365. Most companies have turned off password sign-in for it. If sign-in fails, use "Connect Outlook" in Settings or share emails into the app instead.'; }
+    else if (mx.some(h => /zoho/.test(h))) cands.unshift('imap.zoho.com');
+    else for (const h of mx.slice(0, 2)) cands.push(h);
+  } catch (_) { /* continue */ }
+  cands.push(`imap.${domain}`, `mail.${domain}`, domain);
+  return { candidates: [...new Set(cands)].slice(0, 6), preset: { ...preset, note: hint || preset.note } };
+}
+
 /** Signs in once to test the details, then stores the password encrypted on the device. */
-export async function connectImap({ address, password, host, port, user }) {
+export async function connectImap({ address, password, host, port, user }, onProgress) {
   address = String(address || '').trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address)) throw new Error('Enter a valid email address.');
   if (!password) throw new Error('Enter your password.');
   const preset = imapPreset(address);
-  host = (host || preset.host || '').trim();
-  if (!host) throw new Error(preset.note || 'Enter the IMAP server.');
-  const id = uid('acct');
-  const req = { host, port: Number(port) || 993, user: (user || address).trim(), password, sinceDays: 1, max: 1 };
-  try { await imapFetch(req); } catch (e) {
-    const msg = String(e.message || e).replace(/^AUTH: /, '');
-    throw new Error(/AUTH:/.test(e.message) && preset.note ? `${msg.split('.')[0]}. ${preset.note}` : msg);
+  // App passwords (Gmail, Yahoo, iCloud, AOL) never contain spaces, but are often shown in groups.
+  if (preset.appPassword) password = String(password).replace(/\s+/g, '');
+  else password = String(password).trim();
+  let hosts; let note = preset.note;
+  if (host && host.trim()) hosts = [host.trim()];
+  else { onProgress?.('Finding your mail server…'); const d = await discoverImap(address); hosts = d.candidates; note = d.preset.note; }
+  if (!hosts.length) throw new Error(note || 'Enter the IMAP server under Server settings.');
+  const users = user && user.trim() ? [user.trim()] : [address, address.split('@')[0]];
+  let lastErr = null; let authErr = null;
+  for (const h of hosts) {
+    for (const u of users) {
+      onProgress?.(`Trying ${h}…`);
+      const req = { host: h, port: Number(port) || 993, user: u, password, sinceDays: 1, max: 1 };
+      try {
+        await imapFetch(req);
+        const id = uid('acct');
+        await secure.set(`imap:${id}`, password);
+        return { id, provider: 'imap', address, host: h, port: req.port, user: u, label: preset.re ? preset.name : address.split('@')[1], status: 'connected', connectedAt: new Date().toISOString(), lastSync: null, cursor: null };
+      } catch (e) {
+        if (/AUTH:/.test(e.message)) { authErr = e; continue; } // server found, wrong user/password
+        lastErr = e; break; // server not reachable: next host
+      }
+    }
+    if (authErr) break;
   }
-  await secure.set(`imap:${id}`, password);
-  return { id, provider: 'imap', address, host, port: req.port, user: req.user, label: preset.name, status: 'connected', connectedAt: new Date().toISOString(), lastSync: null, cursor: null };
+  if (authErr) throw new Error(`${String(authErr.message).replace(/^AUTH: /, '')} ${note || ''}`.trim());
+  throw new Error(`Could not reach your mail server (tried ${hosts.join(', ')}). Ask IT for the IMAP server name and enter it under Server settings. ${lastErr ? `(${lastErr.message})` : ''}`);
 }
 
 export async function syncImap(account, settings, onProgress) {

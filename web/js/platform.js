@@ -115,3 +115,8 @@ export async function imapFetch(req) {
   if (!imapSupported) throw new Error('Email and password sign-in works in the Android app. In a browser, use Connect Gmail or Connect Outlook.');
   return JSON.parse(await nativeAsync('imapFetch', JSON.stringify(req)));
 }
+
+// ---- Shared text (Android "Share" from another app) ----
+const shareHandlers = new Set();
+globalThis.__wfShare = (json) => { let d; try { d = JSON.parse(json); } catch (_) { return; } for (const h of shareHandlers) { try { h(d); } catch (e) { console.error(e); } } };
+export function onShare(fn) { shareHandlers.add(fn); if (isNative && typeof N.takePendingShare === 'function') { const p = N.takePendingShare(); if (p) setTimeout(() => globalThis.__wfShare(p), 300); } return () => shareHandlers.delete(fn); }

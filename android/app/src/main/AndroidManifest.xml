@@ -25,6 +25,12 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Share an email (or any text) from Yahoo Mail, Gmail, WhatsApp etc. into WorkFlow AI -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/*" />
+            </intent-filter>
             <!-- OAuth redirects: com.workflowai.app:/oauth2redirect (Google) and com.workflowai.app://auth (Microsoft) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

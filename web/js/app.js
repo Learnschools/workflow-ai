@@ -93,9 +93,17 @@ function render() {
   window.scrollTo(0, scrollY);
 }
 
+function pasteSheet(pre) {
+  return () => `<h3>Add an email</h3><p class="small muted" style="margin-top:0">Paste an email (or any message with instructions). WorkFlow AI will find the tasks and deadlines for you to approve. Tip: in Yahoo Mail, open an email, tap ⋯ then Share, and choose WorkFlow AI.</p>
+  <form data-form="paste"><label class="f">Email text<textarea name="body" required style="min-height:180px">${esc(pre.body || '')}</textarea></label>
+  <label class="f">Subject (optional)<input name="subject" value="${esc(pre.subject || '')}"></label>
+  <div class="f2"><label class="f">From (optional)<input name="from" value="${esc(pre.from || '')}" placeholder="Name or email"></label><label class="f">Received<input type="datetime-local" name="date" value="${esc(toLocalInput(new Date().toISOString()))}"></label></div>
+  <div class="row end"><button type="button" class="btn small" data-action="close-sheet">Cancel</button><button class="btn small primary">Find tasks</button></div></form>`;
+}
+
 function imapFields(a) {
   const preset = I.imapPreset(a.address || '');
-  return `<label class="f">Email address<input name="address" type="email" autocomplete="email" inputmode="email" value="${esc(a.address || '')}" placeholder="you@company.com" required data-imap-email></label>
+  return `<label class="f">Email address<input name="address" type="email" autocomplete="email" inputmode="email" value="${esc(a.address || '')}" placeholder="you@company.com" data-imap-email></label>
     ${P.imapSupported ? `<label class="f">Password<input name="password" type="password" autocomplete="current-password" placeholder="Email password or app password"></label>
     <div class="small muted" data-imap-hint style="margin:-4px 0 10px">${esc(a.address ? (preset.note || '') : 'Gmail and Yahoo need an app password. Your password is stored encrypted on this phone only.')}</div>
     <details class="small"><summary class="muted">Server settings (optional)</summary>
@@ -120,9 +128,10 @@ function viewOnboarding() {
       <label class="f">Your name<input name="name" required autocomplete="name" placeholder="e.g. Sam Moyo"></label>
       ${imapFields({})}
       <label class="toggle"><span>Also load sample emails to explore</span><input type="checkbox" name="demo"></label>
-      <div class="row end" style="margin-top:12px"><button class="btn primary" type="submit" style="flex:1">${P.imapSupported ? 'Sign in' : 'Get started'}</button></div>
+      <div class="row end" style="margin-top:12px"><button class="btn primary" type="submit" style="flex:1">${P.imapSupported ? 'Sign in to my email' : 'Get started'}</button></div>
+      <div class="row" style="margin-top:10px"><button class="btn" type="button" data-action="start-local" style="flex:1">Start without email sign-in</button></div>
     </form>
-    <p class="small muted">${P.imapSupported ? 'Leave the password empty to try the app with sample emails only.' : 'Email and password sign-in works in the Android app. Here you can try sample emails, or connect Gmail/Outlook in Settings.'}</p>
+    <p class="small muted">Without sign-in you can still use everything: add tasks yourself, and send any email into WorkFlow AI with the <b>Share</b> button in Yahoo Mail (or any app), or by pasting it.</p>
   </div></div>`;
 }
 
@@ -140,7 +149,7 @@ function viewToday() {
   const done = s.activities.filter(a => a.status === 'done').length;
   const trend = [...Array(7)].map((_, i) => { const d = addDays(weekStart, i - 0); return { label: d.toLocaleDateString(undefined, { weekday: 'narrow' }), n: s.activities.filter(a => a.completedAt && startOfDay(a.completedAt).getTime() === d.getTime()).length }; });
   const max = Math.max(1, ...trend.map(t => t.n));
-  const banner = !s.accounts.some(a => a.provider !== 'demo') ? `<div class="banner"><span>Sign in with your email to start analysing your real messages.</span><span class="spacer"></span><button class="btn small" data-nav="settings">Connect</button></div>` : '';
+  const banner = !s.accounts.some(a => a.provider !== 'demo') ? `<div class="card"><b>Add work from an email</b><p class="small muted" style="margin:4px 0 10px">Share an email from Yahoo Mail (⋯ › Share › WorkFlow AI), or paste it here. You can also sign in to your email in Settings.</p><div class="row"><button class="btn primary small" data-action="paste-email">Paste an email</button><button class="btn small" data-action="new-activity">Add a task</button></div></div>` : '';
   return `${banner}
   <div class="card brief"><h2>AI briefing · ${esc(fmtDate(now))}</h2><p>${esc(briefingText(s, now))}</p></div>
   <div class="stats">
@@ -614,7 +623,7 @@ document.addEventListener('click', async (ev) => {
       }
       case 'new-activity': return openSheet(() => `<h3>New activity</h3>${activityForm({ priority: 'Medium', kind: 'task', estimateMin: 45, responsible: 'Me' })}`);
       case 'delete-activity': store.deleteActivity(d.id); return closeSheet();
-      case 'paste-email': return openSheet(() => `<h3>Analyse an email</h3><p class="small muted">Paste an email you received (for example from an account that is not connected).</p><form data-form="paste"><label class="f">From<input name="from" required placeholder="Name <name@company.com>"></label><label class="f">Subject<input name="subject"></label><label class="f">Received<input type="datetime-local" name="date" value="${esc(toLocalInput(new Date().toISOString()))}"></label><label class="f">Email text<textarea name="body" required style="min-height:160px"></textarea></label><div class="row end"><button type="button" class="btn small" data-action="close-sheet">Cancel</button><button class="btn small primary">Analyse</button></div></form>`);
+      case 'paste-email': return openSheet(pasteSheet({}));
       case 'reanalyse': {
         const e = S().emails.find(x => x.id === d.id);
         const { analyseEmail } = await import('./engine.js');
@@ -655,6 +664,17 @@ document.addEventListener('click', async (ev) => {
         S().accounts = S().accounts.filter(x => x.id !== a.id); store.log('account.removed', 'account', a.id, a.address); store.changed(); return closeSheet();
       }
       case 'load-demo': return loadDemo();
+      case 'start-local': {
+        const form = document.querySelector('form[data-form="onboard"]'); const f = new FormData(form);
+        const name = String(f.get('name') || '').trim();
+        if (!name) { form.querySelector('input[name=name]').focus(); return toast('Enter your name first'); }
+        const s = S(); s.user.name = name;
+        const address = String(f.get('address') || '').trim().toLowerCase(); s.user.emails = address ? [address] : [];
+        s.user.onboarded = true; store.log('user.onboarded', 'user', null, `${name} (no email sign-in)`); store.changed();
+        if (f.get('demo')) await loadDemo();
+        P.requestNotificationPermission().catch(() => {});
+        return render();
+      }
       case 'simulate-reply': { const r = await store.ingest([{ ...sampleReply(new Date()), providerId: `reply-${Date.now()}`, to: [S().user.emails[0] || 'me@example.org'] }]); return toast(r.added ? 'Simulated a reply from Lorato. The matching follow-up was closed.' : 'Reply already received'); }
       case 'test-openai': { const n = await I.testOpenAi(readSettingsForm()); return toast(`OpenAI key works (${n} models available)`); }
       case 'notif-permission': { const r = await P.requestNotificationPermission(); toast(`Notifications: ${r || 'requested'}`); return render(); }
@@ -699,7 +719,7 @@ document.addEventListener('submit', async (ev) => {
       let acct = null;
       if (f.get('password')) {
         const btn = form.querySelector('button[type=submit]'); btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Signing in…';
-        try { acct = await I.connectImap({ address, password: f.get('password'), host: f.get('host'), port: f.get('port'), user: f.get('user') }); }
+        try { acct = await I.connectImap({ address, password: f.get('password'), host: f.get('host'), port: f.get('port'), user: f.get('user') }, m => { btn.innerHTML = `<span class="spin"></span> ${esc(m)}`; }); }
         catch (e) { btn.disabled = false; btn.textContent = 'Sign in'; throw e; }
       }
       s.user.name = String(f.get('name')).trim();
@@ -716,7 +736,7 @@ document.addEventListener('submit', async (ev) => {
     if (kind === 'imap') {
       const btn = form.querySelector('button:not([type=button])'); btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Signing in…';
       try {
-        const acct = await I.connectImap({ address: f.get('address'), password: f.get('password'), host: f.get('host'), port: f.get('port'), user: f.get('user') });
+        const acct = await I.connectImap({ address: f.get('address'), password: f.get('password'), host: f.get('host'), port: f.get('port'), user: f.get('user') }, m => { btn.innerHTML = `<span class="spin"></span> ${esc(m)}`; });
         if (form.dataset.id) { const old = S().accounts.find(a => a.id === form.dataset.id); if (old) { await I.disconnect(old); S().accounts = S().accounts.filter(a => a.id !== old.id); acct.cursor = old.cursor; } }
         closeSheet(); await addAccount(acct);
       } catch (e) { btn.disabled = false; btn.textContent = 'Sign in'; throw e; }
@@ -735,8 +755,10 @@ document.addEventListener('submit', async (ev) => {
       closeSheet(); return toast('Project saved');
     }
     if (kind === 'paste') {
-      const r = await store.ingest([{ provider: 'manual', providerId: uid('paste'), from: f.get('from'), to: S().user.emails.slice(0, 1), subject: f.get('subject'), body: f.get('body'), date: fromLocalInput(f.get('date')) || new Date().toISOString(), threadId: null }], { analyse: I.makeAiAnalyser(S().settings) });
-      closeSheet(); return toast(r.added ? `Analysed. ${r.proposals} proposal${r.proposals === 1 ? '' : 's'} created.` : 'This email was already imported');
+      const r = await store.ingest([{ provider: 'manual', providerId: uid('paste'), from: String(f.get('from') || '').trim() || 'Unknown sender <unknown@unknown>', to: S().user.emails.slice(0, 1), subject: f.get('subject'), body: f.get('body'), date: fromLocalInput(f.get('date')) || new Date().toISOString(), threadId: null }], { analyse: I.makeAiAnalyser(S().settings) });
+      closeSheet();
+      if (r.added && r.proposals) { ui.view = 'approve'; ui.approvalTab = 'pending'; render(); }
+      return toast(r.added ? (r.proposals ? `Found ${r.proposals} task${r.proposals === 1 ? '' : 's'} to approve.` : 'Saved. No clear task was found; you can create one from the email in the Inbox.') : 'This email was already added');
     }
     if (kind === 'settings') {
       const s = S(); const st = {};
@@ -768,6 +790,13 @@ async function main() {
   try { await store.load(); } catch (e) { console.error('Could not load saved data', e); }
   store.subscribe(() => { render(); rescheduleReminders(); });
   render(); rescheduleReminders(); setupAutoSync();
+  P.onShare(d => {
+    const text = String(d.text || '');
+    const from = (text.match(/^\s*From:\s*(.+)$/mi) || [])[1] || '';
+    const subject = d.subject || (text.match(/^\s*Subject:\s*(.+)$/mi) || [])[1] || '';
+    if (!S().user.onboarded) { S().user.onboarded = true; store.changed(); }
+    ui.view = 'today'; openSheet(pasteSheet({ body: text, subject, from }));
+  });
   P.onDeepLink(url => { if (/[?&](code|error)=/.test(url)) handleOAuthUrl(url); else if (/briefing/.test(url)) { ui.view = 'today'; render(); } });
   // Web OAuth redirect (Microsoft) lands back on this page with ?code=
   if (!P.isNative && /[?&](code|error)=/.test(location.search)) { const url = location.href; history.replaceState(null, '', location.pathname); handleOAuthUrl(url); }

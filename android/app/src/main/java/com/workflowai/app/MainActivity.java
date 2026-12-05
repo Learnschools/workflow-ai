@@ -149,8 +149,22 @@ public class MainActivity extends Activity {
         handleIntent(intent);
     }
 
+    private String pendingShare;
+
     private void handleIntent(Intent intent) {
         if (intent == null) return;
+        if (Intent.ACTION_SEND.equals(intent.getAction())) {
+            try {
+                JSONObject o = new JSONObject();
+                CharSequence text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+                o.put("text", text == null ? "" : text.toString());
+                o.put("subject", intent.getStringExtra(Intent.EXTRA_SUBJECT) == null ? "" : intent.getStringExtra(Intent.EXTRA_SUBJECT));
+                String json = o.toString();
+                if (web != null && web.getUrl() != null) web.evaluateJavascript("window.__wfShare && window.__wfShare(" + JSONObject.quote(json) + ")", null);
+                else pendingShare = json;
+            } catch (Exception ignored) { }
+            return;
+        }
         Uri data = intent.getData();
         String link = data != null ? data.toString() : (intent.hasExtra("open") ? "workflowai://" + intent.getStringExtra("open") : null);
         if (link == null) return;
@@ -268,6 +282,9 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void openUrl(String url) { if (url != null && url.startsWith("https://")) openExternal(url); }
+
+        @JavascriptInterface
+        public String takePendingShare() { String l = pendingShare; pendingShare = null; return l; }
 
         @JavascriptInterface
         public String takePendingLink() { String l = pendingLink; pendingLink = null; return l; }
