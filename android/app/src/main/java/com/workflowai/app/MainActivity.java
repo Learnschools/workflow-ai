@@ -399,6 +399,7 @@ public class MainActivity extends Activity {
                 o.put("platform", "android");
                 o.put("version", getPackageManager().getPackageInfo(getPackageName(), 0).versionName);
                 o.put("sdk", Build.VERSION.SDK_INT);
+                o.put("notifReading", getResources().getBoolean(R.bool.notif_reading));
                 return o.toString();
             } catch (Exception e) { return "{\"platform\":\"android\"}"; }
         }

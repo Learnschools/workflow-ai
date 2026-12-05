@@ -131,6 +131,10 @@ function viewOnboarding() {
       <p class="small muted">No login. WorkFlow AI reads the notifications from Yahoo Mail, Gmail, Outlook or your work email app and finds the tasks in them.</p>
       <details class="small" style="margin-top:6px"><summary class="muted">Other ways to start (optional)</summary><div style="margin-top:10px">${imapFields({})}
       <div class="row" style="margin-top:8px"><button class="btn" type="submit" style="flex:1">Sign in to an email account</button><button class="btn" type="button" data-action="start-local" style="flex:1">Start with nothing connected</button></div></div></details>`
+      : P.isNative ? `<div class="row" style="margin-top:12px"><button class="btn primary" type="button" data-action="start-local" style="flex:1">Start</button></div>
+      <p class="small muted">No login. In Yahoo Mail, Gmail or your work email app, open an email, tap Share and pick WorkFlow AI. It finds the tasks and deadlines in it. You can also paste an email's text in the Inbox.</p>
+      <details class="small" style="margin-top:6px"><summary class="muted">Sign in to an email account instead (optional)</summary><div style="margin-top:10px">${imapFields({})}
+      <div class="row" style="margin-top:8px"><button class="btn" type="submit" style="flex:1">Sign in to my email</button></div></div></details>`
       : `${imapFields({})}<div class="row end" style="margin-top:12px"><button class="btn primary" type="submit" style="flex:1">${P.imapSupported ? 'Sign in to my email' : 'Get started'}</button></div>
       <div class="row" style="margin-top:10px"><button class="btn" type="button" data-action="start-local" style="flex:1">Start without email sign-in</button></div>`}
     </form>

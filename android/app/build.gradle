@@ -12,10 +12,18 @@ android {
 
     defaultConfig {
         applicationId 'com.workflowai.organizer'
-        minSdk 26
+        minSdk 23
         targetSdk 35
         versionCode ((System.getenv('VERSION_CODE') ?: '1') as int)
         versionName '1.0.0'
+    }
+
+    // full: reads email/chat notifications. lite: no notification-reading service, so Play Protect's
+    // "enhanced fraud protection" (which blocks sideloaded apps that read notifications) lets it install.
+    flavorDimensions 'edition'
+    productFlavors {
+        full { dimension 'edition'; resValue 'bool', 'notif_reading', 'true' }
+        lite { dimension 'edition'; resValue 'bool', 'notif_reading', 'false'; versionNameSuffix '-lite' }
     }
 
     signingConfigs {
@@ -49,6 +57,9 @@ android {
             signingConfig sec('WF_KEYSTORE_FILE') ? signingConfigs.release : signingConfigs.debug
         }
     }
+
+    // Fail the build if code uses an Android API newer than minSdk without a version check.
+    lint { fatal 'NewApi'; checkReleaseBuilds true; abortOnError true }
 
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 

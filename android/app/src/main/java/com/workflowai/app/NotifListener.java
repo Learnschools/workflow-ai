@@ -105,7 +105,7 @@ public class NotifListener extends NotificationListenerService {
 
     private void spotted(String app, String from, String what, String hash) {
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-        if (nm.getNotificationChannel(CHANNEL) == null) {
+        if (android.os.Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null) {
             NotificationChannel ch = new NotificationChannel(CHANNEL, "Possible tasks", NotificationManager.IMPORTANCE_DEFAULT);
             ch.setDescription("A new message looks like it contains a task or deadline");
             nm.createNotificationChannel(ch);
@@ -114,7 +114,7 @@ public class NotifListener extends NotificationListenerService {
         open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         open.putExtra("open", "captured");
         PendingIntent pi = PendingIntent.getActivity(this, 7001, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        Notification n = new Notification.Builder(this, CHANNEL)
+        Notification n = Compat.builder(this, CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_menu_agenda)
                 .setContentTitle("Possible task from " + from)
                 .setContentText(what)

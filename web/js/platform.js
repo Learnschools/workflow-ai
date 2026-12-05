@@ -110,7 +110,9 @@ export function onDeepLink(fn) { linkHandlers.add(fn); if (isNative) { const p =
 export function appInfo() { if (isNative) { try { return JSON.parse(N.appInfo()); } catch (_) { /* ignore */ } } return { platform: 'web', version: 'web' }; }
 
 // ---- Reading notifications from email / chat apps (Android) ----
-export const notifReadingSupported = isNative && typeof N.notifAccessEnabled === 'function';
+function nativeInfo() { try { return JSON.parse(N.appInfo()); } catch (_) { return {}; } }
+// The Lite Android edition has no notification reader (so it installs where Play Protect blocks it).
+export const notifReadingSupported = isNative && typeof N.notifAccessEnabled === 'function' && nativeInfo().notifReading !== false;
 export function notifAccess() { return notifReadingSupported ? !!N.notifAccessEnabled() : false; }
 export function openNotifAccess() { if (notifReadingSupported) N.openNotifAccessSettings(); }
 export function openAppInfo() { if (notifReadingSupported) N.openAppInfo(); }

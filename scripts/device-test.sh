@@ -2,7 +2,8 @@
 # Runs inside the emulator job: installs the APK, launches it, takes screenshots and collects logs.
 set -x
 OUT=device-results; mkdir -p $OUT
-APK=android/app/build/outputs/apk/release/app-release.apk
+APK=android/app/build/outputs/apk/full/release/app-full-release.apk
+LITE=android/app/build/outputs/apk/lite/release/app-lite-release.apk
 adb logcat -c
 adb install -r "$APK" > $OUT/install.txt 2>&1; echo "exit=$?" >> $OUT/install.txt
 adb shell pm grant com.workflowai.organizer android.permission.POST_NOTIFICATIONS || true
@@ -20,6 +21,11 @@ adb shell cmd notification post -S bigtext -t "Thabo Molefe" testtag "Please sen
 sleep 3
 adb shell am force-stop com.workflowai.organizer; adb shell am start -W -n com.workflowai.organizer/com.workflowai.app.MainActivity >> $OUT/launch.txt 2>&1
 sleep 10; adb exec-out screencap -p > $OUT/3-relaunch.png
+# Lite edition: replaces the full one (same app id and key), must install and launch
+adb install -r "$LITE" > $OUT/install-lite.txt 2>&1; echo "exit=$?" >> $OUT/install-lite.txt
+adb shell pm clear com.workflowai.organizer || true
+adb shell am start -W -n com.workflowai.organizer/com.workflowai.app.MainActivity >> $OUT/launch.txt 2>&1
+sleep 10; adb exec-out screencap -p > $OUT/4-lite.png
 adb logcat -d > $OUT/logcat-full.txt
 grep -E "AndroidRuntime|FATAL|chromium|Console|WorkFlow|workflowai" $OUT/logcat-full.txt | tail -300 > $OUT/logcat-app.txt
 exit 0

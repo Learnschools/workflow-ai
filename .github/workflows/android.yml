@@ -42,8 +42,10 @@ jobs:
       - name: Check the APK like a phone installer would
         run: |
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
-          APK=android/app/build/outputs/apk/release/app-release.apk
-          { echo "== apksigner verify"; $BT/apksigner verify -v --print-certs $APK; echo "== zipalign check"; $BT/zipalign -c -v -p 4 $APK | tail -3; echo "== badging"; $BT/aapt2 dump badging $APK | head -40; } > apk-check.txt 2>&1 || true
+          for ED in full lite; do
+            APK=android/app/build/outputs/apk/$ED/release/app-$ED-release.apk
+            { echo "######## $ED"; echo "== apksigner verify"; $BT/apksigner verify -v --print-certs $APK; echo "== zipalign check"; $BT/zipalign -c -v -p 4 $APK | tail -3; echo "== badging"; $BT/aapt2 dump badging $APK | head -40; echo "== services"; $BT/aapt2 dump xmltree --file AndroidManifest.xml $APK | grep -A2 "E: service" ; } >> apk-check.txt 2>&1 || true
+          done
           cat apk-check.txt
         env:
           VERSION_CODE: ${{ github.run_number }}
@@ -76,7 +78,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/release/app-release.apk dist/WorkFlowAI-${{ github.run_number }}.apk
+          cp android/app/build/outputs/apk/full/release/app-full-release.apk dist/WorkFlowAI-${{ github.run_number }}.apk
+          cp android/app/build/outputs/apk/lite/release/app-lite-release.apk dist/WorkFlowAI-Lite-${{ github.run_number }}.apk
           cp apk-check.txt dist/apk-check.txt
-          if [ -f android/app/build/outputs/bundle/release/app-release.aab ]; then cp android/app/build/outputs/bundle/release/app-release.aab dist/WorkFlowAI-${{ github.run_number }}.aab; fi
+          for f in android/app/build/outputs/bundle/*/*.aab; do [ -f "$f" ] && cp "$f" "dist/WorkFlowAI-${{ github.run_number }}-$(basename "$f")"; done
           gh release create "build-${{ github.run_number }}" dist/* --title "WorkFlow AI build ${{ github.run_number }}" --notes "Built from ${{ github.sha }}. Install the .apk on Android (allow installs from unknown sources)." --target "${{ github.sha }}"

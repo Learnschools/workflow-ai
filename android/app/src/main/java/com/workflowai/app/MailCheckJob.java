@@ -89,7 +89,7 @@ public class MailCheckJob extends JobService {
 
     private static void notifyNew(Context ctx, String accountId, String label, String address, JSONArray msgs) throws Exception {
         NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm.getNotificationChannel(CHANNEL) == null) {
+        if (android.os.Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null) {
             NotificationChannel ch = new NotificationChannel(CHANNEL, "New email", NotificationManager.IMPORTANCE_DEFAULT);
             ch.setDescription("New messages in your connected mailboxes");
             nm.createNotificationChannel(ch);
@@ -107,7 +107,7 @@ public class MailCheckJob extends JobService {
         open.putExtra("open", "newmail");
         int nid = 50000 + Math.abs(accountId.hashCode() % 10000);
         PendingIntent pi = PendingIntent.getActivity(ctx, nid, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        Notification n = new Notification.Builder(ctx, CHANNEL)
+        Notification n = Compat.builder(ctx, CHANNEL)
                 .setSmallIcon(android.R.drawable.sym_action_email)
                 .setContentTitle(title)
                 .setContentText(from + ": " + last.optString("subject"))
