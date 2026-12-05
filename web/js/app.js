@@ -190,6 +190,8 @@ function viewInbox() {
   const s = S();
   const filters = [['all', 'All'], ['action', 'Needs action'], ['reply', 'Needs reply'], ['review', 'Check AI'], ...CATEGORIES.map(c => [c, c])];
   let list = s.emails;
+  const mailAccts = s.accounts.filter(a => s.emails.some(e => e.accountId === a.id));
+  if (ui.inboxAccount && ui.inboxAccount !== 'all') list = list.filter(e => e.accountId === ui.inboxAccount);
   if (ui.inboxFilter === 'action') list = list.filter(e => e.analysis?.actionRequired);
   else if (ui.inboxFilter === 'reply') list = list.filter(e => e.analysis?.responseRequired);
   else if (ui.inboxFilter === 'review') list = list.filter(e => e.analysis?.needsReview);
@@ -197,6 +199,7 @@ function viewInbox() {
   const accts = s.accounts;
   return `<div class="card"><div class="row"><div class="body" style="flex:1">${accts.length ? accts.map(a => `<div class="small"><b>${esc(a.provider === 'demo' ? 'Sample inbox' : a.provider === 'gmail' ? 'Gmail' : a.provider === 'imap' ? (a.label || 'Email') : 'Outlook')}</b> ${esc(a.address || '')} · ${a.status === 'connected' ? `last sync ${a.lastSync ? esc(relDay(a.lastSync)) + ' ' + esc(fmtTime(a.lastSync)) : 'never'}` : `<span class="pill bad">${esc(a.status === 'reauth' ? 'Sign in again' : 'Sync error')}</span>`}</div>`).join('') : '<span class="muted small">No email accounts connected.</span>'}</div>
     <button class="btn small" data-action="paste-email">Paste email</button><button class="btn small primary" data-action="sync">${icon('sync', 'width=16 height=16')} Sync</button></div></div>
+  ${mailAccts.length > 1 ? `<div class="tabs">${[['all', 'All accounts'], ...mailAccts.map(a => [a.id, a.provider === 'demo' ? 'Sample inbox' : a.address])].map(([k, l]) => `<button data-inbox-account="${esc(k)}" class="${(ui.inboxAccount || 'all') === k ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>` : ''}
   <div class="tabs">${filters.map(([k, l]) => `<button data-inbox-filter="${esc(k)}" class="${ui.inboxFilter === k ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>
   <div class="card">${list.length ? `<div class="list">${list.slice(0, 300).map(emailItem).join('')}</div>` : `<div class="empty"><b>No emails here</b>${s.accounts.length ? 'Pull to sync or change the filter.' : 'Connect an account in Settings, or load sample emails.'}</div>`}</div>`;
 }
@@ -204,7 +207,7 @@ function emailItem(e) {
   const a = e.analysis || {};
   return `<div class="item" data-open-email="${e.id}"><div class="body">
     <div class="row" style="gap:6px"><span class="title" style="flex:1">${esc(e.subject || '(no subject)')}</span><span class="small muted">${esc(relDay(e.date))}</span></div>
-    <div class="meta"><span>${esc(displayName(e.from))}</span><span class="pill ${a.actionRequired ? 'warn' : 'grey'}">${esc(a.category || 'Not analysed')}</span>${a.deadline ? `<span>Due ${esc(fmtDate(a.deadline.iso))}</span>` : ''}${a.needsReview ? '<span class="pill warn">Check</span>' : ''}${e.attachments?.length ? '<span>📎</span>' : ''}</div>
+    <div class="meta"><span>${esc(displayName(e.from))}</span>${S().accounts.length > 1 ? `<span class="pill grey">${esc((S().accounts.find(a => a.id === e.accountId) || {}).address || e.provider)}</span>` : ''}<span class="pill ${a.actionRequired ? 'warn' : 'grey'}">${esc(a.category || 'Not analysed')}</span>${a.deadline ? `<span>Due ${esc(fmtDate(a.deadline.iso))}</span>` : ''}${a.needsReview ? '<span class="pill warn">Check</span>' : ''}${e.attachments?.length ? '<span>📎</span>' : ''}</div>
     <div class="small muted" style="margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(e.snippet || '')}</div></div></div>`;
 }
 
@@ -326,9 +329,9 @@ function viewSettings() {
   return `
   <div class="section-title">Email accounts</div>
   <div class="card">
-    ${s.accounts.length ? `<div class="list">${s.accounts.map(a => `<div class="item"><div class="body"><div class="title">${esc(a.provider === 'demo' ? 'Sample inbox (simulated)' : a.provider === 'gmail' ? 'Gmail' : a.provider === 'imap' ? (a.label || 'Email') + ' (password sign-in)' : 'Outlook')} ${a.address ? '· ' + esc(a.address) : ''}</div><div class="meta"><span class="pill ${a.status === 'connected' ? 'ok' : 'bad'}">${esc(a.status)}</span>${a.lastSync ? `<span>Synced ${esc(fmtDate(a.lastSync, true))}</span>` : ''}${a.error ? `<span>${esc(a.error)}</span>` : ''}</div></div>${a.status === 'reauth' ? `<button class="btn small" data-reconnect="${a.id}">Sign in</button>` : ''}<button class="btn small bad" data-disconnect="${a.id}">Remove</button></div>`).join('')}</div>` : '<p class="muted small">No accounts yet.</p>'}
-    <div class="row" style="margin-top:10px">${P.imapSupported ? '<button class="btn primary" data-action="connect-imap">Sign in with email & password</button>' : ''}<button class="btn" data-action="connect-gmail">Connect Gmail</button><button class="btn" data-action="connect-outlook">Connect Outlook</button>${s.accounts.some(a => a.provider === 'demo') ? '<button class="btn" data-action="simulate-reply">Simulate a reply</button>' : '<button class="btn" data-action="load-demo">Load sample emails</button>'}</div>
-    <p class="small muted">Read-only access. WorkFlow AI never sends, forwards, deletes or changes email.</p>
+    ${s.accounts.length ? `<div class="list">${s.accounts.map(a => `<div class="item"><div class="body"><div class="title">${esc(a.provider === 'demo' ? 'Sample inbox (simulated)' : a.provider === 'gmail' ? 'Gmail' : a.provider === 'imap' ? (a.label || 'Email') + ' (password sign-in)' : 'Outlook')} ${a.address ? '· ' + esc(a.address) : ''}</div><div class="meta"><span class="pill ${a.status === 'connected' ? 'ok' : 'bad'}">${esc(a.status)}</span>${a.lastSync ? `<span>Synced ${esc(fmtDate(a.lastSync, true))}</span>` : ''}${a.error ? `<span>${esc(a.error)}</span>` : ''}</div></div>${a.provider === 'imap' ? `<label class="small row" style="gap:4px"><input type="checkbox" data-notify-acct="${a.id}" ${a.notify !== false ? 'checked' : ''}> New-mail alerts</label>` : ''}${a.status === 'reauth' ? `<button class="btn small" data-reconnect="${a.id}">Sign in</button>` : ''}<button class="btn small bad" data-disconnect="${a.id}">Remove</button></div>`).join('')}</div>` : '<p class="muted small">No accounts yet.</p>'}
+    <div class="row" style="margin-top:10px">${P.imapSupported ? '<button class="btn primary" data-action="connect-imap">Add an email account</button>' : ''}<button class="btn" data-action="connect-gmail">Connect Gmail</button><button class="btn" data-action="connect-outlook">Connect Outlook</button>${s.accounts.some(a => a.provider === 'demo') ? '<button class="btn" data-action="simulate-reply">Simulate a reply</button>' : '<button class="btn" data-action="load-demo">Load sample emails</button>'}</div>
+    <p class="small muted">Add as many accounts as you like; each keeps its own inbox (filter in Inbox). For password sign-in accounts, the phone checks for new mail about every 15 minutes, even when the app is closed, and notifies you. Read-only: WorkFlow AI never sends, forwards, deletes or changes email.</p>
   </div>
   <form data-form="settings">
   <div class="section-title">Profile</div>
@@ -513,6 +516,8 @@ async function syncAll({ quiet = false } = {}) {
       const res = await store.ingest(r.emails, { analyse });
       acct.cursor = r.cursor; acct.lastSync = new Date().toISOString(); acct.status = 'connected'; acct.error = null;
       added += res.added; props += res.proposals;
+      if (res.added && acct.lastSyncCount !== undefined) store.notify(`New email · ${acct.address}`, `${res.added} new message${res.added > 1 ? 's' : ''}`);
+      acct.lastSyncCount = res.added;
     } catch (e) {
       console.error(e);
       acct.status = e.reauth ? 'reauth' : 'error'; acct.error = e.message; errors.push(`${acct.address}: ${e.message}`);
@@ -555,6 +560,13 @@ async function exportReport(kind, type = ui.reportType) {
   } catch (e) { fail(e); }
 }
 
+let lastMailCfg = '';
+function syncMailWatch() {
+  const list = S().accounts.filter(a => a.provider === 'imap').map(a => ({ id: a.id, address: a.address, label: a.label || a.address, host: a.host, port: a.port || 993, user: a.user || a.address, passwordKey: `imap:${a.id}`, notify: a.notify !== false }));
+  const cfg = JSON.stringify(list);
+  if (cfg !== lastMailCfg) { lastMailCfg = cfg; try { P.setMailAccounts(list); } catch (e) { console.error(e); } }
+}
+
 let remTimer = null;
 function rescheduleReminders() {
   clearTimeout(remTimer);
@@ -571,7 +583,7 @@ function openRef(ref) {
 }
 
 document.addEventListener('click', async (ev) => {
-  const t = ev.target.closest('[data-nav],[data-action],[data-open-activity],[data-open-email],[data-open-followup],[data-open-project],[data-open-ref],[data-toggle-done],[data-approve],[data-reject],[data-edit-proposal],[data-inbox-filter],[data-task-filter],[data-approval-tab],[data-plan-range],[data-report],[data-export],[data-ask],[data-chip],[data-fu],[data-disconnect],[data-reconnect]');
+  const t = ev.target.closest('[data-inbox-account],[data-nav],[data-action],[data-open-activity],[data-open-email],[data-open-followup],[data-open-project],[data-open-ref],[data-toggle-done],[data-approve],[data-reject],[data-edit-proposal],[data-inbox-filter],[data-task-filter],[data-approval-tab],[data-plan-range],[data-report],[data-export],[data-ask],[data-chip],[data-fu],[data-disconnect],[data-reconnect]');
   if (!t) return;
   const d = t.dataset;
   if (d.action === 'close-sheet-bg') { if (ev.target === t) closeSheet(); return; }
@@ -588,6 +600,7 @@ document.addEventListener('click', async (ev) => {
     if (d.reject) { openSheet(() => `<h3>Reject proposal</h3><form data-form="reject" data-id="${esc(d.reject)}"><label class="f">Reason (optional)<input name="reason" placeholder="e.g. Not my responsibility"></label><div class="row end"><button type="button" class="btn small" data-action="close-sheet">Cancel</button><button class="btn small bad">Reject</button></div></form>`); return; }
     if (d.editProposal) { const p = S().proposals.find(x => x.id === d.editProposal); openSheet(() => `<h3>Edit before approval</h3>${activityForm(p, { proposal: true })}`); return; }
     if (d.inboxFilter) { ui.inboxFilter = d.inboxFilter; render(); return; }
+    if (d.inboxAccount) { ui.inboxAccount = d.inboxAccount; render(); return; }
     if (d.taskFilter) { ui.taskFilter = d.taskFilter; render(); return; }
     if (d.approvalTab) { ui.approvalTab = d.approvalTab; render(); return; }
     if (d.planRange) { ui.planRange = d.planRange; render(); return; }
@@ -690,6 +703,7 @@ document.addEventListener('click', async (ev) => {
 document.addEventListener('change', async (ev) => {
   const t = ev.target;
   if (t.matches('[data-plan-from]')) { ui.planFrom = t.value || isoDate(new Date()); return; }
+  if (t.matches('[data-notify-acct]')) { const a = S().accounts.find(x => x.id === t.dataset.notifyAcct); if (a) { a.notify = t.checked; store.log('account.alerts', 'account', a.id, t.checked ? 'on' : 'off'); store.changed(); } return; }
   if (t.matches('[data-action="toggle-archived"]')) { ui.showArchived = t.checked; render(); return; }
   if (t.matches('[data-action="import-backup"]') && t.files[0]) {
     try { store.importBackup(await t.files[0].text()); toast('Backup restored'); } catch (e) { fail(e); }
@@ -788,7 +802,8 @@ function setupAutoSync() {
 
 async function main() {
   try { await store.load(); } catch (e) { console.error('Could not load saved data', e); }
-  store.subscribe(() => { render(); rescheduleReminders(); });
+  store.subscribe(() => { render(); rescheduleReminders(); syncMailWatch(); });
+  syncMailWatch();
   render(); rescheduleReminders(); setupAutoSync();
   P.onShare(d => {
     const text = String(d.text || '');
@@ -797,7 +812,7 @@ async function main() {
     if (!S().user.onboarded) { S().user.onboarded = true; store.changed(); }
     ui.view = 'today'; openSheet(pasteSheet({ body: text, subject, from }));
   });
-  P.onDeepLink(url => { if (/[?&](code|error)=/.test(url)) handleOAuthUrl(url); else if (/briefing/.test(url)) { ui.view = 'today'; render(); } });
+  P.onDeepLink(url => { if (/[?&](code|error)=/.test(url)) handleOAuthUrl(url); else if (/newmail/.test(url)) { ui.view = 'inbox'; render(); syncAll({ quiet: true }); } else if (/briefing/.test(url)) { ui.view = 'today'; render(); } });
   // Web OAuth redirect (Microsoft) lands back on this page with ?code=
   if (!P.isNative && /[?&](code|error)=/.test(location.search)) { const url = location.href; history.replaceState(null, '', location.pathname); handleOAuthUrl(url); }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { render(); const last = Math.max(0, ...S().accounts.map(a => a.lastSync ? new Date(a.lastSync).getTime() : 0)); if (Date.now() - last > 5 * 60000) syncAll({ quiet: true }); } });

@@ -109,6 +109,9 @@ export function onDeepLink(fn) { linkHandlers.add(fn); if (isNative) { const p =
 
 export function appInfo() { if (isNative) { try { return JSON.parse(N.appInfo()); } catch (_) { /* ignore */ } } return { platform: 'web', version: 'web' }; }
 
+/** Background new-mail checks (Android): the list of password-sign-in accounts to watch. */
+export function setMailAccounts(list) { if (isNative && typeof N.setMailAccounts === 'function') N.setMailAccounts(JSON.stringify(list)); }
+
 /** Read-only IMAP (Android only). */
 export const imapSupported = isNative && typeof N.imapFetch === 'function';
 export async function imapFetch(req) {

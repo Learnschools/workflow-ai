@@ -284,6 +284,12 @@ public class MainActivity extends Activity {
         public void openUrl(String url) { if (url != null && url.startsWith("https://")) openExternal(url); }
 
         @JavascriptInterface
+        public void setMailAccounts(String json) { MailCheckJob.configure(MainActivity.this, json); }
+
+        @JavascriptInterface
+        public void checkMailNow() { pool.execute(() -> { try { MailCheckJob.checkAll(MainActivity.this); } catch (Exception ignored) { } }); }
+
+        @JavascriptInterface
         public String takePendingShare() { String l = pendingShare; pendingShare = null; return l; }
 
         @JavascriptInterface

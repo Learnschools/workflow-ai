@@ -55,8 +55,8 @@ final class ImapReader {
         int max = req.optInt("max", 150);
         long since = System.currentTimeMillis() - req.optInt("sinceDays", 14) * 86400000L;
         try {
-            String sent = findSentFolder(store);
-            String[] names = sent != null ? new String[]{"INBOX", sent} : new String[]{"INBOX"};
+            String sent = req.optBoolean("inboxOnly") ? null : findSentFolder(store);
+            String[] names = sent != null && !req.optBoolean("inboxOnly") ? new String[]{"INBOX", sent} : new String[]{"INBOX"};
             for (String name : names) {
                 Folder f = store.getFolder(name);
                 if (!f.exists()) continue;
@@ -82,7 +82,7 @@ final class ImapReader {
                         long uid = uf.getUID(m);
                         if (prev != null && prev.optLong("v") == validity && uid <= prev.optLong("u")) continue;
                         lastUid = Math.max(lastUid, uid);
-                        out.put(toJson(m, name, uid));
+                        out.put(req.optBoolean("light") ? light(m) : toJson(m, name, uid));
                     }
                     if (msgs.length == 0 && prev != null && prev.optLong("v") == validity) lastUid = prev.optLong("u");
                     JSONObject c = new JSONObject();
@@ -100,6 +100,13 @@ final class ImapReader {
         res.put("messages", out);
         res.put("cursor", cursorOut);
         return res;
+    }
+
+    private static JSONObject light(Message m) throws Exception {
+        JSONObject o = new JSONObject();
+        o.put("from", addr(m.getFrom()));
+        o.put("subject", m.getSubject() == null ? "" : m.getSubject());
+        return o;
     }
 
     private static String findSentFolder(Store store) {
