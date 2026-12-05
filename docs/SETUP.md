@@ -41,7 +41,7 @@ Some phone brands (Xiaomi, Huawei, Oppo, Samsung power saving) also need battery
 3. **OAuth consent screen**: choose *External*, fill in the app name and your email, add the scope
    `https://www.googleapis.com/auth/gmail.readonly`, and add your own Gmail address under **Test users**.
 4. **Credentials > Create credentials > OAuth client ID > Android**:
-   package name `com.workflowai.app`, SHA-1 from step 1 (and the debug SHA-1 if you test the debug APK:
+   package name `com.workflowai.organizer`, SHA-1 from step 1 (and the debug SHA-1 if you test the debug APK:
    `keytool -list -v -keystore ~/.android/debug.keystore -storepass android`).
    Open the new client, expand **Advanced settings** and turn on **Enable custom URI scheme**.
 5. Copy the client ID into **WorkFlow AI > Settings > Google OAuth client ID**, save, then tap **Connect Gmail**.

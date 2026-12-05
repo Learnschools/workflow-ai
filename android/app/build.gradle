@@ -11,7 +11,7 @@ android {
     compileSdk 35
 
     defaultConfig {
-        applicationId 'com.workflowai.app'
+        applicationId 'com.workflowai.organizer'
         minSdk 26
         targetSdk 35
         versionCode ((System.getenv('VERSION_CODE') ?: '1') as int)
